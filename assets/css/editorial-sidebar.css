@@ -1,0 +1,28 @@
+/**
+ * Editorial Workflow Sidebar styles.
+ *
+ * Styles for the Gutenberg editorial checklist sidebar panel.
+ *
+ * @package Ranklance
+ * @since   1.1.0
+ */
+
+.ranklance-checklist-item {
+	transition: background-color 0.2s ease;
+}
+
+.ranklance-checklist-item:hover {
+	background-color: #f9f9f9;
+}
+
+.ranklance-checklist-pass .ranklance-checklist-label {
+	color: #1e7e34;
+}
+
+.ranklance-checklist-fail .ranklance-checklist-label {
+	color: #bd2130;
+}
+
+.ranklance-checklist-na .ranklance-checklist-label {
+	color: #6c757d;
+}

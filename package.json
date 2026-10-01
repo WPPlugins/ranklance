@@ -1,0 +1,29 @@
+{
+	"name": "ranklance",
+	"version": "1.0.0",
+	"description": "Ranklance WordPress SEO + AEO Plugin",
+	"private": true,
+	"scripts": {
+		"build": "wp-scripts build && npm run build:admin",
+		"build:admin": "npm run minify:js && npm run minify:css",
+		"start": "wp-scripts start",
+		"minify:js": "for f in assets/js/*.js; do case \"$f\" in *.min.js) continue;; esac; terser \"$f\" --compress --mangle --output \"${f%.js}.min.js\"; done",
+		"minify:css": "for f in assets/css/*.css; do case \"$f\" in *.min.css) continue;; esac; postcss \"$f\" --use cssnano --no-map -o \"${f%.css}.min.css\"; done",
+		"lint:js": "wp-scripts lint-js",
+		"lint:css": "wp-scripts lint-style",
+		"test:e2e": "playwright test",
+		"test:e2e:ui": "playwright test --ui",
+		"i18n:pot": "wp i18n make-pot . languages/ranklance.pot --slug=ranklance --domain=ranklance --exclude=node_modules,vendor,tests,docs,research,product-spec",
+		"plugin-zip": "npm run build && rsync -av --exclude-from=.distignore . /tmp/ranklance/ && cd /tmp && zip -r ranklance.zip ranklance/"
+	},
+	"devDependencies": {
+		"@babel/runtime": "^7.29.2",
+		"@playwright/test": "^1.58.0",
+		"@wordpress/scripts": "^28.0.0",
+		"cssnano": "^7.0.0",
+		"dotenv": "^17.4.2",
+		"postcss": "^8.4.0",
+		"postcss-cli": "^11.0.0",
+		"terser": "^5.31.0"
+	}
+}

@@ -1,0 +1,525 @@
+/**
+ * Ranklance admin styles.
+ *
+ * Scoped to .ranklance-wrap to avoid affecting other admin pages.
+ *
+ * @package Ranklance
+ * @since   1.0.0
+ */
+
+.ranklance-wrap {
+	max-width: 1200px;
+}
+
+.ranklance-dashboard-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+	gap: 20px;
+	margin-top: 20px;
+}
+
+.ranklance-card {
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-radius: 4px;
+	padding: 20px;
+	margin-bottom: 20px;
+}
+
+.ranklance-card h2 {
+	margin-top: 0;
+	padding-top: 0;
+	font-size: 1.1em;
+	border-bottom: 1px solid #f0f0f1;
+	padding-bottom: 10px;
+}
+
+.ranklance-settings-content {
+	margin-top: 20px;
+}
+
+/* AEO Score badges — post list column. */
+.ranklance-aeo-badge {
+	display: inline-block;
+	min-width: 32px;
+	padding: 2px 8px;
+	border-radius: 3px;
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1.4;
+	text-align: center;
+	color: #fff;
+}
+
+.ranklance-aeo-red {
+	background-color: #d63638;
+}
+
+.ranklance-aeo-amber {
+	background-color: #dba617;
+}
+
+.ranklance-aeo-green {
+	background-color: #00a32a;
+}
+
+.ranklance-aeo-none {
+	background-color: transparent;
+	color: #8c8f94;
+	font-weight: 400;
+}
+
+/* ── Settings page tabs ────────────────────────────────────────── */
+.ranklance-tabs {
+	display: flex;
+	border-bottom: 1px solid #c3c4c7;
+	margin: 0 0 20px;
+	padding: 0;
+}
+
+.ranklance-tabs .nav-tab {
+	border-bottom-color: transparent;
+}
+
+.ranklance-tabs .nav-tab-active {
+	border-bottom-color: #fff;
+}
+
+/* ── Integration status indicators ─────────────────────────────── */
+.ranklance-integration-status {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 13px;
+}
+
+.ranklance-status-dot {
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	display: inline-block;
+}
+
+.ranklance-status-dot-connected {
+	background: #00a32a;
+}
+
+.ranklance-status-dot-disconnected {
+	background: #d63638;
+}
+
+.ranklance-status-dot-unknown {
+	background: #c3c4c7;
+}
+
+.ranklance-status-dot-warning {
+	background: #dba617;
+}
+
+/* ── Dashboard integration status row ──────────────────────────── */
+.ranklance-integration-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.ranklance-integration-item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 0;
+	border-bottom: 1px solid #f0f0f1;
+}
+
+.ranklance-integration-item:last-child {
+	border-bottom: 0;
+}
+
+.ranklance-integration-label {
+	font-weight: 600;
+}
+
+.ranklance-integration-state {
+	color: #00a32a;
+	font-size: 12px;
+}
+
+.ranklance-integration-action {
+	margin-left: auto;
+}
+
+/* ── Dashboard health sparkline ────────────────────────────────── */
+.ranklance-sparkline {
+	display: block;
+	margin-top: 8px;
+}
+
+.ranklance-sparkline.ranklance-score-good {
+	color: #00a32a;
+}
+
+.ranklance-sparkline.ranklance-score-warning {
+	color: #dba617;
+}
+
+.ranklance-sparkline.ranklance-score-poor {
+	color: #d63638;
+}
+
+/* ── Dashboard welcome & CTA cards ─────────────────────────────── */
+.ranklance-welcome {
+	text-align: center;
+	padding: 32px;
+}
+
+.ranklance-free-cta {
+	border-left: 4px solid #2271b1;
+}
+
+.ranklance-score-drop {
+	margin: 12px 0;
+}
+
+/* ── Toggle switches ───────────────────────────────────────────── */
+.ranklance-toggle {
+	position: relative;
+	display: inline-block;
+	width: 40px;
+	height: 22px;
+}
+
+.ranklance-toggle input {
+	opacity: 0;
+	width: 0;
+	height: 0;
+}
+
+.ranklance-toggle-slider {
+	position: absolute;
+	cursor: pointer;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	background: #c3c4c7;
+	border-radius: 22px;
+	transition: background 0.2s;
+}
+
+.ranklance-toggle-slider::before {
+	content: "";
+	position: absolute;
+	width: 16px;
+	height: 16px;
+	left: 3px;
+	bottom: 3px;
+	background: #fff;
+	border-radius: 50%;
+	transition: transform 0.2s;
+}
+
+.ranklance-toggle input:checked + .ranklance-toggle-slider {
+	background: #2271b1;
+}
+
+.ranklance-toggle input:checked + .ranklance-toggle-slider::before {
+	transform: translateX( 18px );
+}
+
+/* ── Token usage bar ───────────────────────────────────────────── */
+.ranklance-token-bar {
+	width: 100%;
+	max-width: 300px;
+	height: 8px;
+	background: #f0f0f1;
+	border-radius: 4px;
+	overflow: hidden;
+	margin: 4px 0;
+}
+
+.ranklance-token-fill {
+	height: 100%;
+	background: #2271b1;
+	border-radius: 4px;
+	transition: width 0.3s;
+}
+
+.ranklance-token-fill-warning {
+	background: #dba617;
+}
+
+.ranklance-token-fill-danger {
+	background: #d63638;
+}
+
+/* ── Agent cards ───────────────────────────────────────────────── */
+.ranklance-agent-card {
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-radius: 4px;
+	padding: 16px;
+	margin-bottom: 12px;
+	display: flex;
+	align-items: center;
+	gap: 16px;
+}
+
+.ranklance-agent-card-info {
+	flex: 1;
+}
+
+.ranklance-agent-card-info h3 {
+	margin: 0 0 4px;
+	font-size: 14px;
+}
+
+.ranklance-agent-card-info p {
+	margin: 0;
+	font-size: 12px;
+	color: #8c8f94;
+}
+
+.ranklance-agent-card-controls {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+/* ── Danger zone ───────────────────────────────────────────────── */
+.ranklance-danger-zone {
+	border-color: #d63638;
+}
+
+.ranklance-danger-zone h2 {
+	color: #d63638;
+	border-bottom-color: #facfd2;
+}
+
+/* ── Test connection results ───────────────────────────────────── */
+.ranklance-test-result {
+	display: inline-block;
+	margin-left: 8px;
+	font-size: 13px;
+}
+
+.ranklance-test-ok {
+	color: #00a32a;
+}
+
+.ranklance-test-fail {
+	color: #d63638;
+}
+
+/* ── Dashboard widget ──────────────────────────────────────────── */
+.ranklance-widget-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 12px;
+	margin-bottom: 12px;
+}
+
+.ranklance-widget-metric {
+	text-align: center;
+	padding: 12px 8px;
+	background: #f6f7f7;
+	border-radius: 4px;
+}
+
+.ranklance-widget-value {
+	display: block;
+	font-size: 24px;
+	font-weight: 700;
+	color: #1d2327;
+}
+
+.ranklance-widget-value.ranklance-widget-critical {
+	color: #d63638;
+}
+
+.ranklance-widget-label {
+	font-size: 12px;
+	color: #8c8f94;
+}
+
+.ranklance-widget-links {
+	text-align: center;
+	font-size: 13px;
+}
+
+/* ── Settings form helpers ─────────────────────────────────────── */
+.ranklance-social-urls input {
+	margin-bottom: 6px;
+}
+
+.ranklance-key-status {
+	display: inline-block;
+	margin-left: 8px;
+	font-size: 12px;
+	color: #00a32a;
+}
+
+/* ── Responsive ────────────────────────────────────────────────── */
+@media ( max-width: 782px ) {
+	.ranklance-agent-card {
+		flex-direction: column;
+		align-items: flex-start;
+	}
+
+	.ranklance-widget-grid {
+		grid-template-columns: 1fr;
+	}
+}
+
+/* ── Conflict coexistence chooser ──────────────────────────────── */
+.ranklance-conflict-cards {
+	display: flex;
+	gap: 16px;
+	flex-wrap: wrap;
+	margin-top: 8px;
+}
+
+.ranklance-conflict-card {
+	flex: 1 1 240px;
+	padding: 14px;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+	background: #fff;
+}
+
+.ranklance-conflict-card strong {
+	display: block;
+	margin-bottom: 6px;
+}
+
+.ranklance-conflict-detected {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.ranklance-conflict-detected li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 0;
+}
+
+/* ── GSC setup-guide modal ─────────────────────────────────────── */
+.ranklance-modal[hidden] {
+	display: none;
+}
+
+.ranklance-modal {
+	position: fixed;
+	inset: 0;
+	z-index: 100000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.ranklance-modal-backdrop {
+	position: absolute;
+	inset: 0;
+	background: rgba( 0, 0, 0, 0.5 );
+}
+
+.ranklance-modal-panel {
+	position: relative;
+	background: #fff;
+	border-radius: 6px;
+	padding: 28px;
+	max-width: 560px;
+	width: 90%;
+	max-height: 85vh;
+	overflow-y: auto;
+	box-shadow: 0 10px 40px rgba( 0, 0, 0, 0.3 );
+}
+
+.ranklance-modal-x {
+	position: absolute;
+	top: 10px;
+	right: 12px;
+	border: 0;
+	background: none;
+	font-size: 24px;
+	line-height: 1;
+	cursor: pointer;
+	color: #646970;
+}
+
+.ranklance-gsc-steps {
+	margin: 16px 0;
+	padding-left: 20px;
+	line-height: 1.7;
+}
+
+.ranklance-gsc-steps li {
+	margin-bottom: 10px;
+}
+
+.ranklance-copy-field {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	margin-top: 6px;
+	flex-wrap: wrap;
+}
+
+.ranklance-copy-field code {
+	background: #f0f0f1;
+	padding: 4px 8px;
+	border-radius: 3px;
+	word-break: break-all;
+}
+
+/* ── GSC per-query drill-down modal (2.12.3) ────────────────────── */
+#ranklance-gsc-modal {
+	position: fixed;
+	inset: 0;
+	z-index: 100001;
+	background: rgba( 0, 0, 0, 0.5 );
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+#ranklance-gsc-modal-inner {
+	background: #fff;
+	border-radius: 6px;
+	padding: 24px 28px;
+	width: 90%;
+	max-width: 760px;
+	max-height: 85vh;
+	overflow-y: auto;
+	box-shadow: 0 10px 40px rgba( 0, 0, 0, 0.3 );
+	position: relative;
+}
+
+#ranklance-gsc-modal-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 16px;
+	border-bottom: 1px solid #ddd;
+	padding-bottom: 12px;
+}
+
+#ranklance-gsc-modal-header h2 {
+	margin: 0;
+	font-size: 16px;
+}
+
+#ranklance-gsc-modal-close {
+	border: 0;
+	background: none;
+	font-size: 20px;
+	line-height: 1;
+	cursor: pointer;
+	color: #646970;
+	padding: 0;
+}
+
+#ranklance-gsc-modal-close:hover {
+	color: #000;
+}

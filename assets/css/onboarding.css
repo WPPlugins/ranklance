@@ -1,0 +1,308 @@
+/**
+ * Ranklance onboarding wizard styles.
+ *
+ * @package Ranklance
+ * @since   1.0.0
+ */
+
+/* ── Layout ────────────────────────────────────────────────────── */
+.ranklance-onboarding-wrap {
+	max-width: 720px;
+	margin: 40px auto;
+	padding: 0 20px;
+}
+
+.ranklance-onboarding-header {
+	text-align: center;
+	margin-bottom: 32px;
+}
+
+.ranklance-onboarding-header h1 {
+	font-size: 28px;
+	margin-bottom: 8px;
+}
+
+.ranklance-onboarding-header p {
+	color: #50575e;
+	font-size: 15px;
+}
+
+/* ── Progress bar ──────────────────────────────────────────────── */
+.ranklance-onboarding-progress {
+	margin-bottom: 32px;
+}
+
+.ranklance-progress-bar {
+	height: 4px;
+	background: #c3c4c7;
+	border-radius: 2px;
+	margin-bottom: 12px;
+}
+
+.ranklance-progress-fill {
+	height: 100%;
+	background: #2271b1;
+	border-radius: 2px;
+	transition: width 0.3s ease;
+}
+
+.ranklance-steps-indicator {
+	display: flex;
+	justify-content: center;
+	gap: 24px;
+}
+
+.ranklance-step-dot {
+	width: 32px;
+	height: 32px;
+	border-radius: 50%;
+	border: 2px solid #c3c4c7;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 13px;
+	font-weight: 600;
+	color: #8c8f94;
+	background: #fff;
+}
+
+.ranklance-step-dot.active {
+	border-color: #2271b1;
+	color: #2271b1;
+	background: #f0f6fc;
+}
+
+.ranklance-step-dot.completed {
+	border-color: #00a32a;
+	background: #00a32a;
+	color: #fff;
+}
+
+/* ── Steps ─────────────────────────────────────────────────────── */
+.ranklance-onboarding-step {
+	display: none;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-radius: 4px;
+	padding: 32px;
+}
+
+.ranklance-onboarding-step.active {
+	display: block;
+}
+
+.ranklance-onboarding-step h2 {
+	margin-top: 0;
+	margin-bottom: 8px;
+}
+
+.ranklance-onboarding-step > p {
+	color: #50575e;
+	margin-bottom: 24px;
+}
+
+/* ── Site type grid ────────────────────────────────────────────── */
+.ranklance-site-type-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 12px;
+}
+
+.ranklance-site-type-card {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+	padding: 20px 16px;
+	border: 2px solid #c3c4c7;
+	border-radius: 6px;
+	cursor: pointer;
+	text-align: center;
+	transition: border-color 0.15s, background 0.15s;
+}
+
+.ranklance-site-type-card input[type="radio"] {
+	display: none;
+}
+
+.ranklance-site-type-card:hover {
+	border-color: #2271b1;
+}
+
+.ranklance-site-type-card.selected {
+	border-color: #2271b1;
+	background: #f0f6fc;
+}
+
+.ranklance-site-type-icon {
+	font-size: 32px;
+	margin-bottom: 4px;
+}
+
+.ranklance-site-type-card strong {
+	font-size: 14px;
+}
+
+.ranklance-site-type-card span:last-child {
+	font-size: 12px;
+	color: #8c8f94;
+}
+
+/* ── Integration cards ─────────────────────────────────────────── */
+.ranklance-integration-cards {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.ranklance-integration-card {
+	padding: 16px;
+	border: 1px solid #c3c4c7;
+	border-radius: 4px;
+}
+
+.ranklance-integration-header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 8px;
+}
+
+.ranklance-integration-card p {
+	color: #50575e;
+	font-size: 13px;
+	margin: 0 0 12px;
+}
+
+.ranklance-connect-status {
+	margin-left: 8px;
+	font-size: 13px;
+	color: #8c8f94;
+}
+
+.ranklance-connect-status.connected {
+	color: #00a32a;
+	font-weight: 600;
+}
+
+/* ── Agent checklist ───────────────────────────────────────────── */
+.ranklance-agent-checklist {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.ranklance-agent-check {
+	padding: 10px 12px;
+	border: 1px solid #c3c4c7;
+	border-radius: 4px;
+	cursor: pointer;
+	font-size: 13px;
+}
+
+.ranklance-agent-check:hover {
+	background: #f6f7f7;
+}
+
+.ranklance-agent-check input {
+	margin-right: 8px;
+}
+
+/* ── Navigation ────────────────────────────────────────────────── */
+.ranklance-onboarding-nav {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-top: 24px;
+}
+
+.ranklance-skip-link {
+	margin-left: auto;
+	color: #8c8f94;
+	font-size: 13px;
+	text-decoration: none;
+}
+
+.ranklance-skip-link:hover {
+	color: #d63638;
+}
+
+/* ── Responsive ────────────────────────────────────────────────── */
+@media ( max-width: 600px ) {
+	.ranklance-site-type-grid {
+		grid-template-columns: 1fr;
+	}
+
+	.ranklance-onboarding-step {
+		padding: 20px 16px;
+	}
+}
+
+/* ── GSC setup-guide modal ─────────────────────────────────────── */
+.ranklance-modal[hidden] {
+	display: none;
+}
+
+.ranklance-modal {
+	position: fixed;
+	inset: 0;
+	z-index: 100000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.ranklance-modal-backdrop {
+	position: absolute;
+	inset: 0;
+	background: rgba( 0, 0, 0, 0.5 );
+}
+
+.ranklance-modal-panel {
+	position: relative;
+	background: #fff;
+	border-radius: 6px;
+	padding: 28px;
+	max-width: 560px;
+	width: 90%;
+	max-height: 85vh;
+	overflow-y: auto;
+	box-shadow: 0 10px 40px rgba( 0, 0, 0, 0.3 );
+}
+
+.ranklance-modal-x {
+	position: absolute;
+	top: 10px;
+	right: 12px;
+	border: 0;
+	background: none;
+	font-size: 24px;
+	line-height: 1;
+	cursor: pointer;
+	color: #646970;
+}
+
+.ranklance-gsc-steps {
+	margin: 16px 0;
+	padding-left: 20px;
+	line-height: 1.7;
+}
+
+.ranklance-gsc-steps li {
+	margin-bottom: 10px;
+}
+
+.ranklance-copy-field {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	margin-top: 6px;
+	flex-wrap: wrap;
+}
+
+.ranklance-copy-field code {
+	background: #f0f0f1;
+	padding: 4px 8px;
+	border-radius: 3px;
+	word-break: break-all;
+}
