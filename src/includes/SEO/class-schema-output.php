@@ -283,6 +283,12 @@ class Schema_Output {
 		$graph[] = $this->get_organization_schema();
 		$graph[] = $this->get_website_schema();
 
+		// Site-level LocalBusiness node, when business NAP info is configured.
+		$local_business = \Ranklance\Schema\Local_Business_Node::build();
+		if ( ! empty( $local_business ) ) {
+			$graph[] = $local_business;
+		}
+
 		if ( is_singular() ) {
 			$post = get_queried_object();
 			if ( $post instanceof \WP_Post ) {
@@ -294,6 +300,10 @@ class Schema_Output {
 				// stored by the Schema Executor, skipping any @type already
 				// produced programmatically above to avoid duplicates.
 				$graph = $this->merge_managed_schema( $graph, $post );
+
+				// Merge JSON-LD derived from Ranklance content blocks in the
+				// post (FAQ -> FAQPage, HowTo -> HowTo, Schema -> custom JSON-LD).
+				$graph = array_merge( $graph, Content_Blocks::get_block_schema( $post ) );
 			}
 		}
 
@@ -606,53 +616,27 @@ class Schema_Output {
 	 * @return array<array<string, mixed>> Array containing the BreadcrumbList node, or empty.
 	 */
 	private function get_breadcrumb_schema( \WP_Post $post ): array {
-		$items = array();
+		// Single source of truth: the same trail feeds the visible breadcrumb
+		// renderer (Breadcrumb_Trail), so the emitted schema and the on-page
+		// trail can never diverge.
+		$trail = Breadcrumb_Trail::get_trail( $post );
 
-		// Home is always the first breadcrumb.
-		$position = 1;
-		$items[]  = array(
-			'@type'    => 'ListItem',
-			'position' => $position,
-			'name'     => get_bloginfo( 'name' ),
-			'item'     => home_url( '/' ),
-		);
-
-		if ( is_post_type_hierarchical( $post->post_type ) ) {
-			// Build parent chain for hierarchical types (pages).
-			$ancestors = get_post_ancestors( $post );
-			$ancestors = array_reverse( $ancestors );
-
-			foreach ( $ancestors as $ancestor_id ) {
-				++$position;
-				$items[] = array(
-					'@type'    => 'ListItem',
-					'position' => $position,
-					'name'     => get_the_title( $ancestor_id ),
-					'item'     => get_permalink( $ancestor_id ),
-				);
-			}
-		} elseif ( 'post' === $post->post_type ) {
-			// Use primary category for posts.
-			$categories = get_the_category( $post->ID );
-			if ( ! empty( $categories ) ) {
-				++$position;
-				$items[] = array(
-					'@type'    => 'ListItem',
-					'position' => $position,
-					'name'     => $categories[0]->name,
-					'item'     => get_category_link( $categories[0]->term_id ),
-				);
-			}
+		if ( count( $trail ) < 2 ) {
+			return array();
 		}
 
-		// Current page is the last breadcrumb.
-		++$position;
-		$items[] = array(
-			'@type'    => 'ListItem',
-			'position' => $position,
-			'name'     => get_the_title( $post ),
-			'item'     => get_permalink( $post ),
-		);
+		$items    = array();
+		$position = 0;
+
+		foreach ( $trail as $crumb ) {
+			++$position;
+			$items[] = array(
+				'@type'    => 'ListItem',
+				'position' => $position,
+				'name'     => $crumb['name'],
+				'item'     => $crumb['url'],
+			);
+		}
 
 		return array(
 			array(

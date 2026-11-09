@@ -145,6 +145,26 @@ class Admin_Menu {
 			array( $this, 'render_audit_page' )
 		);
 
+		// 404 Monitor sub-page.
+		$this->hook_suffixes[] = add_submenu_page(
+			self::MENU_SLUG,
+			__( '404 Monitor', 'ranklance' ),
+			__( '404 Monitor', 'ranklance' ),
+			'manage_options',
+			self::MENU_SLUG . '-404-monitor',
+			array( $this, 'render_404_monitor_page' )
+		);
+
+		// Redirects sub-page.
+		$this->hook_suffixes[] = add_submenu_page(
+			self::MENU_SLUG,
+			__( 'Redirects', 'ranklance' ),
+			__( 'Redirects', 'ranklance' ),
+			'manage_options',
+			self::MENU_SLUG . '-redirects',
+			array( $this, 'render_redirects_page' )
+		);
+
 		// Import SEO Data sub-page.
 		$this->hook_suffixes[] = add_submenu_page(
 			self::MENU_SLUG,
@@ -229,6 +249,18 @@ class Admin_Menu {
 
 		// Onboarding is registered by a separate class, so enqueue its assets before the hook check.
 		$this->maybe_enqueue_onboarding_assets( $hook_suffix );
+
+		// Readability score column lives on the post/page list screen (edit.php),
+		// which is not a plugin page, so load the (fully namespaced) admin
+		// stylesheet here to colour the score badges.
+		if ( 'edit.php' === $hook_suffix ) {
+			wp_enqueue_style(
+				'ranklance-admin',
+				RANKLANCE_PLUGIN_URL . 'assets/css/admin' . $suffix . '.css',
+				array(),
+				RANKLANCE_VERSION
+			);
+		}
 
 		if ( ! in_array( $hook_suffix, $this->hook_suffixes, true ) ) {
 			return;
@@ -478,6 +510,31 @@ class Admin_Menu {
 	 */
 	public function render_onboarding_page(): void {
 		$this->render_template( 'onboarding' );
+	}
+
+	/**
+	 * Renders the 404 Monitor admin page.
+	 *
+	 * Lists not-found URLs captured by Not_Found_Monitor so the owner can clean
+	 * them up (and, once the redirect manager ships, redirect them).
+	 *
+	 * @since 2.1.0
+	 *
+	 * @return void
+	 */
+	public function render_404_monitor_page(): void {
+		$this->render_template( 'monitor-404' );
+	}
+
+	/**
+	 * Renders the Redirects admin page.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @return void
+	 */
+	public function render_redirects_page(): void {
+		$this->render_template( 'redirects' );
 	}
 
 	/**

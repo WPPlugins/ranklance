@@ -14,7 +14,7 @@
  * Plugin Name:       Ranklance — AI SEO and AEO Execution
  * Plugin URI:        https://ranklance.wisdmlabs.net/
  * Description:       SEO + AEO plugin that executes optimizations, not just diagnoses them. AI agents analyze, propose, and apply changes with human approval.
- * Version:           1.0.0
+ * Version:           2.0.0
  * Requires at least: 6.8
  * Requires PHP:      8.2
  * Author:            WisdmLabs
@@ -37,7 +37,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @since 1.0.0
  */
-define( 'RANKLANCE_VERSION', '1.0.0' );
+define( 'RANKLANCE_VERSION', '2.0.0' );
 
 /**
  * Plugin file path constant.
@@ -72,7 +72,7 @@ define( 'RANKLANCE_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
  *
  * @since 1.0.0
  */
-define( 'RANKLANCE_DB_VERSION', '2.0.0' );
+define( 'RANKLANCE_DB_VERSION', '2.1.0' );
 
 /**
  * Minimum PHP version required.
@@ -192,4 +192,22 @@ function ranklance_wp_version_notice(): void {
 			)
 		)
 	);
+}
+
+if ( ! function_exists( 'ranklance_breadcrumbs' ) ) {
+	/**
+	 * Template tag: echo the Ranklance breadcrumb trail.
+	 *
+	 * Convenience wrapper for themes. Outputs the accessible breadcrumb
+	 * navigation for the current queried post, or nothing when there is no post
+	 * context. The markup is escaped in the renderer's template partial.
+	 *
+	 * @since 2.1.0
+	 *
+	 * @return void
+	 */
+	function ranklance_breadcrumbs(): void {
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Markup is escaped per field in templates/frontend/breadcrumbs.php.
+		echo \Ranklance\SEO\Breadcrumb_Trail::render();
+	}
 }

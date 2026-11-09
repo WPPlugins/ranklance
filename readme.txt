@@ -4,7 +4,7 @@ Tags: seo, schema, ai seo, structured data, aeo
 Requires at least: 6.8
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 1.0.0
+Stable tag: 2.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,6 +26,16 @@ Ranklance is a WordPress plugin for SEO and Answer Engine Optimization (AEO). It
 * Meta tag conflict detection — warns when another SEO plugin is emitting competing tags.
 * Google Search Console — connect your own GSC property (bring-your-own OAuth credentials) to see real search performance.
 * Import — bring your existing SEO settings over from Yoast SEO, Rank Math, or All in One SEO.
+* Title and meta templates — set default titles and descriptions with variables such as %title%, %category%, and %sitename%.
+* robots.txt editor — edit your site's virtual robots.txt without touching files.
+* Readability score — a readability rating for every post, shown in the post list.
+* Breadcrumbs — a Breadcrumbs block and template tag, with matching BreadcrumbList schema.
+* Redirect manager — 301, 302, 307, and 410 redirects, regex rules, redirect-chain detection, and CSV import/export.
+* 404 monitor — see which missing URLs visitors hit and redirect them in one click.
+* Content blocks — Table of Contents, FAQ, HowTo, and custom Schema blocks; FAQ and HowTo blocks output FAQPage and HowTo structured data automatically.
+* Local business schema — LocalBusiness structured data with your name, address, and phone number.
+* llms.txt and llms-full.txt — help AI answer engines understand your site's key content.
+* Instant indexing (optional) — notify Bing and Yandex via IndexNow, and Google via the Indexing API, when you publish, update, or remove content.
 
 **Ranklance Pro**
 
@@ -34,9 +44,9 @@ The free edition analyzes; Pro turns that analysis into automatic execution — 
 * AI agents for schema, on-page optimization, internal linking, content refresh, and llms.txt.
 * An approval queue that applies approved changes automatically.
 * Third-party data: Ahrefs, Semrush, and Bing Webmaster Tools.
-* AEO monitoring and AI-citation tracking, a redirect manager, IndexNow, scheduled PDF reports, and agency multi-site management.
+* AEO monitoring and AI-citation tracking, scheduled PDF reports, and agency multi-site management.
 
-Learn more at [https://ranklanceai.com/](https://ranklanceai.com/).
+Learn more at [ranklanceai.com](https://ranklanceai.com/).
 
 ---
 
@@ -55,6 +65,12 @@ Service: https://search.google.com/test/rich-results — JSON-LD markup is submi
 
 *Anthropic Claude API (optional, bring-your-own key)*
 Service: https://www.anthropic.com — Used only for AI-assisted AEO analysis, and only when you supply your own Anthropic API key AND enable the data-sharing consent toggle in Settings → Integrations. When enabled, page content (titles and body text) is sent to Anthropic for analysis. Nothing is sent without both the key and explicit consent; with neither, the plugin uses rule-based analysis and contacts no AI service. Privacy policy: https://www.anthropic.com/legal/privacy | Terms: https://www.anthropic.com/legal/consumer-terms
+
+*IndexNow — Bing and Yandex (optional, off by default)*
+Service: https://www.indexnow.org — When you enable IndexNow under Settings → Instant Indexing, the URL of a post is sent to https://www.bing.com/indexnow and https://yandex.com/indexnow each time it is published, updated, or removed, together with your site's IndexNow key. No other content is sent. Bing privacy policy: https://privacy.microsoft.com/privacystatement | Bing terms: https://www.microsoft.com/servicesagreement | Yandex privacy policy: https://yandex.com/legal/confidential/ | Yandex terms: https://yandex.com/legal/rules/
+
+*Google Indexing API (optional, off by default)*
+Service: https://developers.google.com/search/apis/indexing-api — When you enable it under Settings → Instant Indexing and provide your own Google Cloud service-account key, the plugin requests an access token from https://oauth2.googleapis.com/token and sends the URL of a post to https://indexing.googleapis.com when it is published, updated, or removed. No other content is sent. The service-account key is stored encrypted. Privacy policy: https://policies.google.com/privacy | Terms: https://developers.google.com/terms
 
 == Installation ==
 
@@ -109,6 +125,22 @@ Free tier users can access the WordPress.org support forum. Paid tier subscriber
 
 == Changelog ==
 
+= 2.0.0 =
+* New: robots.txt editor — edit your virtual robots.txt from the Settings screen.
+* New: Title and meta description templates with variables (e.g. %title%, %category%, %sitename%) as a fallback for posts without custom meta.
+* New: Readability score for posts, with a column in the post list.
+* New: Breadcrumbs — Breadcrumbs block, ranklance_breadcrumbs() template tag, and matching BreadcrumbList schema.
+* New: 404 monitor — logs requests that hit missing pages, with a one-click "create redirect" action.
+* New: Redirect manager — 301, 302, 307 and 410 redirects, regex rules with backreferences, redirect-chain detection, and CSV import/export.
+* New: LocalBusiness schema with name, address and phone (NAP) settings.
+* New: llms.txt and llms-full.txt served from your site, generated from your content.
+* New: Content blocks — Table of Contents, FAQ, HowTo and a custom Schema (JSON-LD) block. FAQ and HowTo blocks output FAQPage and HowTo structured data automatically.
+* New: Instant indexing — IndexNow (Bing, Yandex) and the Google Indexing API notify search engines when you publish, update or unpublish content.
+* Improved: Settings tabs wrap cleanly on smaller screens; 404 monitor table layout.
+* Fixed: Redirects to external domains are no longer replaced with the admin URL.
+* Fixed: Saving Local Business settings now refreshes cached schema so new geo coordinates appear immediately.
+* Fixed: The %category% variable in meta templates is no longer stripped on save.
+
 = 1.0.0 =
 * Initial WordPress.org release.
 * AEO score for every page across eight dimensions (Answer Readiness, Schema Coverage, Entity & Link Clarity, FAQ/HowTo Presence, Content Structure, E-E-A-T Signals, Snippet Readiness, Freshness).
@@ -122,6 +154,9 @@ Free tier users can access the WordPress.org support forum. Paid tier subscriber
 * AI *execution* features (agent team, auto-applying approval queue, third-party data, AEO monitoring, redirects, reports, agency multi-site) are available in Ranklance Pro.
 
 == Upgrade Notice ==
+
+= 2.0.0 =
+Adds a redirect manager, 404 monitor, robots.txt editor, meta templates, breadcrumbs, readability score, FAQ/HowTo/TOC blocks, LocalBusiness schema, llms.txt, and instant indexing.
 
 = 1.0.0 =
 Initial release of the free edition of Ranklance.

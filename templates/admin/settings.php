@@ -22,15 +22,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 $active_tab     = isset( $_GET['tab'] ) ? sanitize_text_field( wp_unslash( $_GET['tab'] ) ) : 'general'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Tab navigation, no data modification.
 $ranklance_tabs = array(
-	'general'       => __( 'General', 'ranklance' ),
-	'integrations'  => __( 'Integrations', 'ranklance' ),
-	'agents'        => __( 'Agents', 'ranklance' ),
-	'notifications' => __( 'Notifications', 'ranklance' ),
-	'crawler'       => __( 'Crawler', 'ranklance' ),
-	'schema'        => __( 'Schema', 'ranklance' ),
-	'social'        => __( 'Social', 'ranklance' ),
-	'sitemap'       => __( 'Sitemap', 'ranklance' ),
-	'advanced'      => __( 'Advanced', 'ranklance' ),
+	'general'        => __( 'General', 'ranklance' ),
+	'meta_templates' => __( 'Meta Templates', 'ranklance' ),
+	'integrations'   => __( 'Integrations', 'ranklance' ),
+	'agents'         => __( 'Agents', 'ranklance' ),
+	'notifications'  => __( 'Notifications', 'ranklance' ),
+	'crawler'        => __( 'Crawler', 'ranklance' ),
+	'schema'         => __( 'Schema', 'ranklance' ),
+	'local_business' => __( 'Local Business', 'ranklance' ),
+	'social'         => __( 'Social', 'ranklance' ),
+	'sitemap'        => __( 'Sitemap', 'ranklance' ),
+	'indexing'       => __( 'Instant Indexing', 'ranklance' ),
+	'robots'         => __( 'Robots.txt', 'ranklance' ),
+	'advanced'       => __( 'Advanced', 'ranklance' ),
 );
 
 // Validate that the tab slug maps to an existing partial file.

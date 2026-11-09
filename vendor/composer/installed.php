@@ -1,9 +1,9 @@
 <?php return array(
     'root' => array(
         'name' => 'ranklance/ranklance',
-        'pretty_version' => 'dev-main',
-        'version' => 'dev-main',
-        'reference' => '3d55cc513d73be9e06600205e499e716b8d13aca',
+        'pretty_version' => '1.0.0+no-version-set',
+        'version' => '1.0.0.0',
+        'reference' => null,
         'type' => 'wordpress-plugin',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -11,9 +11,9 @@
     ),
     'versions' => array(
         'ranklance/ranklance' => array(
-            'pretty_version' => 'dev-main',
-            'version' => 'dev-main',
-            'reference' => '3d55cc513d73be9e06600205e499e716b8d13aca',
+            'pretty_version' => '1.0.0+no-version-set',
+            'version' => '1.0.0.0',
+            'reference' => null,
             'type' => 'wordpress-plugin',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),

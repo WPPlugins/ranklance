@@ -68,6 +68,18 @@ class Meta_Frontend {
 		$custom_title = (string) get_post_meta( $post_id, Meta_Editor::META_TITLE, true );
 		if ( '' !== $custom_title ) {
 			$title_parts['title'] = $custom_title;
+
+			return $title_parts;
+		}
+
+		// No explicit per-post title: fall back to the post-type template, if one
+		// is configured. WordPress's own default applies when neither is set.
+		$post = get_post( $post_id );
+		if ( $post instanceof \WP_Post ) {
+			$template_title = Meta_Template_Resolver::resolve_title( $post );
+			if ( '' !== $template_title ) {
+				$title_parts['title'] = $template_title;
+			}
 		}
 
 		return $title_parts;
@@ -99,6 +111,15 @@ class Meta_Frontend {
 		}
 
 		$description = (string) get_post_meta( $post_id, Meta_Editor::META_DESCRIPTION, true );
+
+		if ( '' === $description ) {
+			// No explicit per-post description: fall back to the post-type template.
+			$post = get_post( $post_id );
+			if ( $post instanceof \WP_Post ) {
+				$description = Meta_Template_Resolver::resolve_description( $post );
+			}
+		}
+
 		if ( '' === $description ) {
 			return;
 		}

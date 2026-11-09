@@ -156,13 +156,17 @@ class Settings_Ajax {
 
 		$saved = match ( $tab ) {
 			'general'      => $this->save_general(),
+			'meta_templates' => $this->save_meta_templates(),
 			'integrations' => $this->save_integrations(),
 			'agents'       => $this->save_agents(),
 			'notifications' => $this->save_notifications(),
 			'crawler'      => $this->save_crawler(),
 			'schema'       => $this->save_schema(),
+			'local_business' => $this->save_local_business(),
+			'indexing'     => $this->save_indexing(),
 			'social'       => $this->save_social(),
 			'sitemap'      => $this->save_sitemap(),
+			'robots'       => $this->save_robots(),
 			'advanced'     => $this->save_advanced(),
 			'ai_crawlers'  => $this->save_ai_crawlers(),
 			default        => false,
@@ -358,6 +362,64 @@ class Settings_Ajax {
 	// Tab-specific save methods.
 	// Nonce verified in handle_save_settings() before dispatch.
 	// ──────────────────────────────────────────────────────────────
+
+	/**
+	 * Sanitises and persists Meta Templates tab settings.
+	 *
+	 * Stores per-post-type title/description templates under `meta.templates`,
+	 * keyed by post type. Post types with both fields empty are omitted so the
+	 * resolver falls through to the WordPress default. Attachments are skipped.
+	 *
+	 * @since 2.1.0
+	 *
+	 * @return bool True after settings are written.
+	 */
+	private function save_meta_templates(): bool {
+		$templates = array();
+
+		foreach ( get_post_types( array( 'public' => true ), 'names' ) as $post_type ) {
+			if ( 'attachment' === $post_type ) {
+				continue;
+			}
+
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified in handle_save_settings().
+			$title = isset( $_POST[ 'meta_title_tpl_' . $post_type ] ) ? self::sanitize_template( wp_unslash( $_POST[ 'meta_title_tpl_' . $post_type ] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized by sanitize_template().
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified in handle_save_settings().
+			$description = isset( $_POST[ 'meta_desc_tpl_' . $post_type ] ) ? self::sanitize_template( wp_unslash( $_POST[ 'meta_desc_tpl_' . $post_type ] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized by sanitize_template().
+
+			if ( '' !== $title || '' !== $description ) {
+				$templates[ $post_type ] = array(
+					'title'       => $title,
+					'description' => $description,
+				);
+			}
+		}
+
+		$this->settings->set( 'meta.templates', $templates );
+
+		return true;
+	}
+
+	/**
+	 * Sanitizes a title/description template without corrupting %tokens%.
+	 *
+	 * Same as sanitize_text_field() (strips tags, collapses line breaks and
+	 * whitespace) minus its percent-octet removal, which turns "%category%"
+	 * into "tegory%" because "%ca" looks like a URL-encoded byte. Resolved
+	 * output is escaped at render time.
+	 *
+	 * @since 2.1.0
+	 *
+	 * @param mixed $raw Unslashed template input; non-strings yield ''.
+	 * @return string Sanitized template.
+	 */
+	private static function sanitize_template( mixed $raw ): string {
+		if ( ! is_string( $raw ) ) {
+			return '';
+		}
+
+		return trim( (string) preg_replace( '/[\r\n\t ]+/', ' ', wp_strip_all_tags( wp_check_invalid_utf8( $raw ) ) ) );
+	}
 
 	/**
 	 * Sanitises and persists General tab settings.
@@ -763,6 +825,101 @@ class Settings_Ajax {
 			'sitemap.excluded_urls',
 			$this->textarea_to_array( sanitize_textarea_field( wp_unslash( $_POST['sitemap_excluded_urls'] ?? '' ) ) )
 		);
+		// phpcs:enable WordPress.Security.NonceVerification.Missing.
+
+		return true;
+	}
+
+	/**
+	 * Sanitises and persists Robots.txt tab settings.
+	 *
+	 * Stores free-text custom robots.txt rules under `robots.custom_rules`.
+	 * The raw textarea is validated line-by-line by Robots_Editor so only
+	 * well-formed directives, comments, and blank lines are persisted — the
+	 * same sanitisation that runs again when the virtual robots.txt is served.
+	 *
+	 * @since 2.1.0
+	 *
+	 * @return bool True after settings are written.
+	 */
+	private function save_robots(): bool {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified in handle_save_settings().
+		$raw   = isset( $_POST['robots_custom_rules'] ) ? sanitize_textarea_field( wp_unslash( $_POST['robots_custom_rules'] ) ) : '';
+		$clean = \Ranklance\Crawlers\Robots_Editor::sanitize_rules( $raw );
+		$this->settings->set( 'robots.custom_rules', $clean );
+
+		return true;
+	}
+
+	/**
+	 * Sanitises and persists Local Business (NAP) tab settings.
+	 *
+	 * Captures single-location business name, address, phone, geo, and opening
+	 * hours under `local_business.*` in `ranklance_settings`. The LocalBusiness
+	 * schema node is only emitted when enabled with a name (see
+	 * Local_Business_Node::build()).
+	 *
+	 * @since 2.1.0
+	 *
+	 * @return bool True after settings are written.
+	 */
+	private function save_local_business(): bool {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce verified in handle_save_settings().
+		$lb_enabled = isset( $_POST['lb_enabled'] ) ? sanitize_text_field( wp_unslash( $_POST['lb_enabled'] ) ) : '';
+		$this->settings->set( 'local_business.enabled', '' !== $lb_enabled );
+		$this->settings->set( 'local_business.name', sanitize_text_field( wp_unslash( $_POST['lb_name'] ?? '' ) ) );
+		$this->settings->set( 'local_business.type', sanitize_text_field( wp_unslash( $_POST['lb_type'] ?? 'LocalBusiness' ) ) );
+		$this->settings->set( 'local_business.phone', sanitize_text_field( wp_unslash( $_POST['lb_phone'] ?? '' ) ) );
+		$this->settings->set( 'local_business.street', sanitize_text_field( wp_unslash( $_POST['lb_street'] ?? '' ) ) );
+		$this->settings->set( 'local_business.city', sanitize_text_field( wp_unslash( $_POST['lb_city'] ?? '' ) ) );
+		$this->settings->set( 'local_business.region', sanitize_text_field( wp_unslash( $_POST['lb_region'] ?? '' ) ) );
+		$this->settings->set( 'local_business.postal', sanitize_text_field( wp_unslash( $_POST['lb_postal'] ?? '' ) ) );
+		$this->settings->set( 'local_business.country', sanitize_text_field( wp_unslash( $_POST['lb_country'] ?? '' ) ) );
+		$this->settings->set( 'local_business.lat', sanitize_text_field( wp_unslash( $_POST['lb_lat'] ?? '' ) ) );
+		$this->settings->set( 'local_business.lng', sanitize_text_field( wp_unslash( $_POST['lb_lng'] ?? '' ) ) );
+		$this->settings->set( 'local_business.hours', sanitize_textarea_field( wp_unslash( $_POST['lb_hours'] ?? '' ) ) );
+		// phpcs:enable WordPress.Security.NonceVerification.Missing.
+
+		// The LocalBusiness node is in every page's @graph, so flush the cached JSON-LD.
+		\Ranklance\SEO\Schema_Output::flush_cache();
+
+		return true;
+	}
+
+	/**
+	 * Sanitises and persists the Indexing (instant-indexing) tab settings.
+	 *
+	 * IndexNow needs only an enable toggle (the key self-generates). Google
+	 * Indexing stores its service-account JSON encrypted at rest; an empty or
+	 * masked value leaves the stored credential untouched.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @return bool True after settings are written.
+	 */
+	private function save_indexing(): bool {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce verified in handle_save_settings().
+		$indexnow_enabled = isset( $_POST['indexnow_enabled'] ) ? sanitize_text_field( wp_unslash( $_POST['indexnow_enabled'] ) ) : '';
+		$this->settings->set( 'integrations.indexnow_enabled', '' !== $indexnow_enabled );
+
+		$google_enabled = isset( $_POST['google_indexing_enabled'] ) ? sanitize_text_field( wp_unslash( $_POST['google_indexing_enabled'] ) ) : '';
+		$this->settings->set( 'integrations.google_indexing_enabled', '' !== $google_enabled );
+
+		// Service-account JSON: only overwrite when a new value is supplied and it
+		// is not the masked placeholder. sanitize_textarea_field would strip the
+		// JSON's structure, so validate the raw (unslashed) value instead.
+		// harness-ignore: wp-input-sanitization -- Raw JSON preserved and validated via json_decode below; sanitize_* would corrupt it. Nonce verified in handle_save_settings().
+		$raw_account = isset( $_POST['google_indexing_service_account'] ) ? trim( (string) wp_unslash( $_POST['google_indexing_service_account'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated as JSON below before storage.
+
+		if ( '' !== $raw_account && '••••••••' !== $raw_account ) {
+			$decoded = json_decode( $raw_account, true );
+			if ( is_array( $decoded ) && ! empty( $decoded['client_email'] ) && ! empty( $decoded['private_key'] ) ) {
+				$encrypted = Encryption::encrypt( $raw_account );
+				if ( false !== $encrypted ) {
+					$this->settings->set( 'integrations.google_indexing_service_account', $encrypted );
+				}
+			}
+		}
 		// phpcs:enable WordPress.Security.NonceVerification.Missing.
 
 		return true;

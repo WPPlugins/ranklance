@@ -1,0 +1,18 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "ranklance/breadcrumbs",
+	"version": "2.1.0",
+	"title": "Ranklance Breadcrumbs",
+	"category": "widgets",
+	"icon": "networking",
+	"description": "Accessible breadcrumb trail for the current page. Shares its data with the BreadcrumbList schema.",
+	"keywords": [ "breadcrumb", "breadcrumbs", "navigation", "seo" ],
+	"textdomain": "ranklance",
+	"supports": {
+		"html": false,
+		"multiple": false,
+		"align": [ "wide", "full" ]
+	},
+	"editorScript": "ranklance-breadcrumbs-editor"
+}

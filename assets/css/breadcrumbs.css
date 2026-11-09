@@ -1,0 +1,46 @@
+/**
+ * Ranklance breadcrumb trail.
+ *
+ * Separators are rendered via a decorative ::before pseudo-element so screen
+ * readers do not announce them (the list order conveys the hierarchy).
+ */
+
+.ranklance-breadcrumbs {
+	margin: 0 0 1em;
+	font-size: 0.875em;
+	line-height: 1.5;
+}
+
+.ranklance-breadcrumbs__list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+}
+
+.ranklance-breadcrumbs__item {
+	display: inline-flex;
+	align-items: center;
+	margin: 0;
+}
+
+.ranklance-breadcrumbs__item + .ranklance-breadcrumbs__item::before {
+	content: "/";
+	margin: 0 0.5em;
+	opacity: 0.6;
+}
+
+.ranklance-breadcrumbs__link {
+	text-decoration: none;
+}
+
+.ranklance-breadcrumbs__link:hover,
+.ranklance-breadcrumbs__link:focus {
+	text-decoration: underline;
+}
+
+.ranklance-breadcrumbs__current {
+	font-weight: 600;
+}

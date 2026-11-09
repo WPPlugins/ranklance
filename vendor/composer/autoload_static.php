@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit02a07f5e1b18ba75fb6467a4d39f8666
+class ComposerStaticInita310e9241460b4c799e4a613c739fdcd
 {
     public static $classMap = array (
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
@@ -13,6 +13,7 @@ class ComposerStaticInit02a07f5e1b18ba75fb6467a4d39f8666
         'Ranklance\\Admin\\Dashboard_Widget' => __DIR__ . '/../..' . '/src/includes/Admin/class-dashboard-widget.php',
         'Ranklance\\Admin\\Data_Retention' => __DIR__ . '/../..' . '/src/includes/Admin/class-data-retention.php',
         'Ranklance\\Admin\\Onboarding' => __DIR__ . '/../..' . '/src/includes/Admin/class-onboarding.php',
+        'Ranklance\\Admin\\Redirect_Admin' => __DIR__ . '/../..' . '/src/includes/Admin/class-redirect-admin.php',
         'Ranklance\\Admin\\Settings_Ajax' => __DIR__ . '/../..' . '/src/includes/Admin/class-settings-ajax.php',
         'Ranklance\\Agents\\Agent' => __DIR__ . '/../..' . '/src/includes/Agents/interface-agent.php',
         'Ranklance\\Agents\\Agent_Context' => __DIR__ . '/../..' . '/src/includes/Agents/class-agent-context.php',
@@ -20,12 +21,16 @@ class ComposerStaticInit02a07f5e1b18ba75fb6467a4d39f8666
         'Ranklance\\Agents\\Agent_Result' => __DIR__ . '/../..' . '/src/includes/Agents/class-agent-result.php',
         'Ranklance\\Agents\\Agent_Runner' => __DIR__ . '/../..' . '/src/includes/Agents/class-agent-runner.php',
         'Ranklance\\Agents\\Agent_Scheduler' => __DIR__ . '/../..' . '/src/includes/Agents/class-agent-scheduler.php',
+        'Ranklance\\Agents\\Llms_Txt_Builder' => __DIR__ . '/../..' . '/src/includes/Agents/class-llms-txt-builder.php',
+        'Ranklance\\Agents\\Llms_Txt_Generator' => __DIR__ . '/../..' . '/src/includes/Agents/class-llms-txt-generator.php',
+        'Ranklance\\Agents\\Llms_Txt_Server' => __DIR__ . '/../..' . '/src/includes/Agents/class-llms-txt-server.php',
         'Ranklance\\Agents\\Technical_Audit_Checks' => __DIR__ . '/../..' . '/src/includes/Agents/class-technical-audit-checks.php',
         'Ranklance\\Agents\\Technical_SEO_Auditor_Agent' => __DIR__ . '/../..' . '/src/includes/Agents/class-technical-seo-auditor-agent.php',
         'Ranklance\\Crawler\\Ajax_Handler' => __DIR__ . '/../..' . '/src/includes/Crawler/class-ajax-handler.php',
         'Ranklance\\Crawler\\Audit_Report' => __DIR__ . '/../..' . '/src/includes/Crawler/class-audit-report.php',
         'Ranklance\\Crawler\\Crawler' => __DIR__ . '/../..' . '/src/includes/Crawler/class-crawler.php',
         'Ranklance\\Crawler\\Page_Analyzer' => __DIR__ . '/../..' . '/src/includes/Crawler/class-page-analyzer.php',
+        'Ranklance\\Crawlers\\Robots_Editor' => __DIR__ . '/../..' . '/src/includes/Crawlers/class-robots-editor.php',
         'Ranklance\\Events\\Cooldown_Manager' => __DIR__ . '/../..' . '/src/includes/Events/class-cooldown-manager.php',
         'Ranklance\\Events\\Event' => __DIR__ . '/../..' . '/src/includes/Events/class-event.php',
         'Ranklance\\Events\\Event_Batcher' => __DIR__ . '/../..' . '/src/includes/Events/class-event-batcher.php',
@@ -40,6 +45,8 @@ class ComposerStaticInit02a07f5e1b18ba75fb6467a4d39f8666
         'Ranklance\\Import\\Yoast_Importer' => __DIR__ . '/../..' . '/src/includes/Import/class-yoast-importer.php',
         'Ranklance\\Integrations\\Encryption' => __DIR__ . '/../..' . '/src/includes/Integrations/class-encryption.php',
         'Ranklance\\Integrations\\GSC_Client' => __DIR__ . '/../..' . '/src/includes/Integrations/class-gsc-client.php',
+        'Ranklance\\Integrations\\Google_Indexing_Client' => __DIR__ . '/../..' . '/src/includes/Integrations/class-google-indexing-client.php',
+        'Ranklance\\Integrations\\Indexnow_Client' => __DIR__ . '/../..' . '/src/includes/Integrations/class-indexnow-client.php',
         'Ranklance\\Integrations\\Pagespeed_Client' => __DIR__ . '/../..' . '/src/includes/Integrations/class-pagespeed-client.php',
         'Ranklance\\LLM\\Claude_Provider' => __DIR__ . '/../..' . '/src/includes/LLM/class-claude-provider.php',
         'Ranklance\\LLM\\LLM_Cost_Calculator' => __DIR__ . '/../..' . '/src/includes/LLM/class-llm-cost-calculator.php',
@@ -49,15 +56,22 @@ class ComposerStaticInit02a07f5e1b18ba75fb6467a4d39f8666
         'Ranklance\\Lifecycle' => __DIR__ . '/../..' . '/src/includes/class-lifecycle.php',
         'Ranklance\\Plugin' => __DIR__ . '/../..' . '/src/includes/class-plugin.php',
         'Ranklance\\SEO\\AEO_Scorer' => __DIR__ . '/../..' . '/src/includes/SEO/class-aeo-scorer.php',
+        'Ranklance\\SEO\\Breadcrumb_Trail' => __DIR__ . '/../..' . '/src/includes/SEO/class-breadcrumb-trail.php',
         'Ranklance\\SEO\\Conflict_Detector' => __DIR__ . '/../..' . '/src/includes/SEO/class-conflict-detector.php',
+        'Ranklance\\SEO\\Content_Blocks' => __DIR__ . '/../..' . '/src/includes/SEO/class-content-blocks.php',
         'Ranklance\\SEO\\Entity_Coverage_Scorer' => __DIR__ . '/../..' . '/src/includes/SEO/class-entity-coverage-scorer.php',
         'Ranklance\\SEO\\Meta_Editor' => __DIR__ . '/../..' . '/src/includes/SEO/class-meta-editor.php',
         'Ranklance\\SEO\\Meta_Frontend' => __DIR__ . '/../..' . '/src/includes/SEO/class-meta-frontend.php',
+        'Ranklance\\SEO\\Meta_Template_Resolver' => __DIR__ . '/../..' . '/src/includes/SEO/class-meta-template-resolver.php',
+        'Ranklance\\SEO\\Not_Found_Monitor' => __DIR__ . '/../..' . '/src/includes/SEO/class-not-found-monitor.php',
         'Ranklance\\SEO\\Open_Graph' => __DIR__ . '/../..' . '/src/includes/SEO/class-open-graph.php',
+        'Ranklance\\SEO\\Readability_Scorer' => __DIR__ . '/../..' . '/src/includes/SEO/class-readability-scorer.php',
+        'Ranklance\\SEO\\Redirect_Manager' => __DIR__ . '/../..' . '/src/includes/SEO/class-redirect-manager.php',
         'Ranklance\\SEO\\Robots_Meta' => __DIR__ . '/../..' . '/src/includes/SEO/class-robots-meta.php',
         'Ranklance\\SEO\\Schema_Output' => __DIR__ . '/../..' . '/src/includes/SEO/class-schema-output.php',
         'Ranklance\\SEO\\Schema_Rich_Results_Validator' => __DIR__ . '/../..' . '/src/includes/SEO/class-schema-rich-results-validator.php',
         'Ranklance\\SEO\\XML_Sitemap' => __DIR__ . '/../..' . '/src/includes/SEO/class-xml-sitemap.php',
+        'Ranklance\\Schema\\Local_Business_Node' => __DIR__ . '/../..' . '/src/includes/Schema/class-local-business-node.php',
         'Ranklance\\Settings' => __DIR__ . '/../..' . '/src/includes/class-settings.php',
         'Ranklance\\Shared\\Batch_Processor' => __DIR__ . '/../..' . '/src/includes/Shared/class-batch-processor.php',
         'Ranklance\\Shared\\Checksum' => __DIR__ . '/../..' . '/src/includes/Shared/class-checksum.php',
@@ -65,13 +79,14 @@ class ComposerStaticInit02a07f5e1b18ba75fb6467a4d39f8666
         'Ranklance\\Shared\\Concurrent_Queue_Manager' => __DIR__ . '/../..' . '/src/includes/Shared/class-concurrent-queue-manager.php',
         'Ranklance\\Shared\\Content_Parser' => __DIR__ . '/../..' . '/src/includes/Shared/class-content-parser.php',
         'Ranklance\\Shared\\Diff_Generator' => __DIR__ . '/../..' . '/src/includes/Shared/class-diff-generator.php',
+        'Ranklance\\Shared\\Text_Statistics' => __DIR__ . '/../..' . '/src/includes/Shared/class-text-statistics.php',
         'Ranklance\\Shared\\Token_Estimator' => __DIR__ . '/../..' . '/src/includes/Shared/class-token-estimator.php',
     );
 
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->classMap = ComposerStaticInit02a07f5e1b18ba75fb6467a4d39f8666::$classMap;
+            $loader->classMap = ComposerStaticInita310e9241460b4c799e4a613c739fdcd::$classMap;
 
         }, null, ClassLoader::class);
     }

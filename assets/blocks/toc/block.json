@@ -1,0 +1,18 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "ranklance/toc",
+	"version": "2.1.0",
+	"title": "Ranklance Table of Contents",
+	"category": "widgets",
+	"icon": "list-view",
+	"description": "Auto-generated table of contents built from the page's headings.",
+	"keywords": [ "toc", "table of contents", "navigation", "anchor", "outline" ],
+	"textdomain": "ranklance",
+	"supports": {
+		"html": false,
+		"multiple": false,
+		"align": [ "wide" ]
+	},
+	"editorScript": "ranklance-toc-editor"
+}

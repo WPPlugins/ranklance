@@ -1,0 +1,17 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "ranklance/faq-item",
+	"version": "2.1.0",
+	"title": "FAQ Item",
+	"category": "widgets",
+	"icon": "editor-help",
+	"description": "A single question and answer inside a Ranklance FAQ block.",
+	"parent": [ "ranklance/faq" ],
+	"textdomain": "ranklance",
+	"supports": {
+		"html": false,
+		"reusable": false
+	},
+	"editorScript": "ranklance-faq-item-editor"
+}

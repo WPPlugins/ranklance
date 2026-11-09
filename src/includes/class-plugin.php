@@ -112,6 +112,12 @@ class Plugin {
 		$aeo_scorer    = new SEO\AEO_Scorer( $entity_scorer );
 		$aeo_scorer->register_hooks();
 
+		// Readability scorer: computes a rule-based 0–100 score on save, stores
+		// it in post meta, and adds a post-list column. Registered in every
+		// context so the REST meta and save hook fire for the block editor too.
+		$readability_scorer = new SEO\Readability_Scorer();
+		$readability_scorer->register_hooks();
+
 		// Cron/Action Scheduler callbacks must be registered in ALL contexts
 		// (admin, WP-Cron, REST, CLI).
 		$this->init_cron_handlers();
@@ -184,6 +190,10 @@ class Plugin {
 		$settings_ajax = new Admin\Settings_Ajax( $this->settings );
 		$settings_ajax->register_hooks();
 
+		// Redirect manager admin-post handlers (add/delete/import/export).
+		$redirect_admin = new Admin\Redirect_Admin( new SEO\Redirect_Manager() );
+		$redirect_admin->register_hooks();
+
 		// Onboarding wizard.
 		$onboarding = new Admin\Onboarding( $this->settings );
 		$onboarding->init();
@@ -238,6 +248,54 @@ class Plugin {
 
 		$schema_output = new SEO\Schema_Output( $this->settings );
 		$schema_output->register_hooks();
+
+		// Visible breadcrumb trail (shortcode + ranklance_breadcrumbs() theme tag).
+		// Shares its trail data with Schema_Output::get_breadcrumb_schema() via
+		// Breadcrumb_Trail::get_trail(), so the markup and JSON-LD never diverge.
+		$breadcrumb_trail = new SEO\Breadcrumb_Trail();
+		$breadcrumb_trail->register();
+
+		// Gutenberg content blocks (TOC, FAQ, HowTo, Schema). Registered in every
+		// context so the front-end render, the REST editor preview, and the
+		// save/render filters all bind.
+		$content_blocks = new SEO\Content_Blocks();
+		$content_blocks->register();
+
+		// Redirect manager: matches 301/302/307/410 rules on template_redirect at
+		// priority 1, before the 404 monitor (priority 999) sees the request.
+		$redirect_manager = new SEO\Redirect_Manager();
+		$redirect_manager->register_hooks();
+
+		// 404 monitor: logs genuine front-end 404s (template_redirect) and handles
+		// the admin-post delete/create-redirect actions. Registered here because
+		// init_frontend() runs in every context, so both hook sets bind and then
+		// fire only on their matching request type.
+		$not_found_monitor = new SEO\Not_Found_Monitor();
+		$not_found_monitor->register_hooks();
+
+		// Owner-defined custom robots.txt rules, appended to the virtual
+		// robots.txt at priority 21 (after any managed AI-crawler block).
+		add_filter( 'robots_txt', array( Crawlers\Robots_Editor::class, 'filter_robots_txt' ), 21, 2 );
+
+		// llms.txt: serve /llms.txt and /llms-full.txt from stored options, and
+		// keep them rebuilt from published content via a debounced background job.
+		// Both register here because init_frontend() runs in every context, so the
+		// request handler, the save/delete triggers, and the cron callback all bind.
+		$llms_txt_server = new Agents\Llms_Txt_Server();
+		$llms_txt_server->register_hooks();
+
+		$llms_txt_builder = new Agents\Llms_Txt_Builder( $this->settings );
+		$llms_txt_builder->register_hooks();
+
+		// Instant indexing: submit changed URLs to IndexNow engines (Bing/Yandex)
+		// and, when configured with a service account, the Google Indexing API.
+		// Registered here because init_frontend() runs in every context, so the
+		// transition_post_status hook binds during admin saves too.
+		$indexnow = new Integrations\Indexnow_Client( $this->settings );
+		$indexnow->register_hooks();
+
+		$google_indexing = new Integrations\Google_Indexing_Client( $this->settings );
+		$google_indexing->register_hooks();
 	}
 
 	/**

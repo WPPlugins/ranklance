@@ -1,0 +1,17 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "ranklance/howto-item",
+	"version": "2.1.0",
+	"title": "How-To Step",
+	"category": "widgets",
+	"icon": "list-view",
+	"description": "A single step inside a Ranklance How-To block.",
+	"parent": [ "ranklance/howto" ],
+	"textdomain": "ranklance",
+	"supports": {
+		"html": false,
+		"reusable": false
+	},
+	"editorScript": "ranklance-howto-item-editor"
+}

@@ -523,3 +523,70 @@
 #ranklance-gsc-modal-close:hover {
 	color: #000;
 }
+
+/* Readability score badge — post-list column (Readability_Scorer). */
+.ranklance-readability-badge {
+	display: inline-block;
+	min-width: 32px;
+	padding: 2px 8px;
+	border-radius: 3px;
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1.4;
+	text-align: center;
+	color: #fff;
+}
+
+.ranklance-readability-bad {
+	background-color: #d63638;
+}
+
+.ranklance-readability-ok {
+	background-color: #dba617;
+}
+
+.ranklance-readability-good {
+	background-color: #00a32a;
+}
+
+.ranklance-readability-none {
+	background-color: transparent;
+	color: #8c8f94;
+	font-weight: 400;
+}
+
+/* Settings tab bar: flow wrapped tabs left in a tidy grid instead of the
+   staggered overflow WordPress's default nav-tab markup produces. */
+.ranklance-wrap .nav-tab-wrapper {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 0;
+}
+
+/* 404 Monitor Actions column: keep the target input + "Create 301" button on
+   one line, with Delete on its own line below, instead of a tall stacked cell. */
+.ranklance-404-redirect-form {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-bottom: 6px;
+}
+
+.ranklance-404-redirect-form input[type="url"] {
+	flex: 1 1 200px;
+	min-width: 160px;
+	margin: 0;
+}
+
+/* 404 Monitor column widths (table is table-layout: fixed): slim Hits,
+   give Actions the room the redirect form needs. */
+#ranklance-404-table th:nth-child(2),
+#ranklance-404-table td:nth-child(2) {
+	width: 56px;
+	text-align: left;
+}
+
+#ranklance-404-table th:nth-child(5) {
+	width: 42%;
+}

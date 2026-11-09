@@ -818,6 +818,23 @@ class Lifecycle {
 			KEY idx_is_community (is_community)
 		) {$charset_collate};";
 
+		// Table 14: 404 Log — not-found requests recorded by the 404 monitor.
+		$sql_404_log = "CREATE TABLE {$prefix}404_log (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			path VARCHAR(255) NOT NULL,
+			path_hash VARCHAR(64) NOT NULL,
+			hits INT UNSIGNED NOT NULL DEFAULT 1,
+			last_referrer VARCHAR(255) DEFAULT NULL,
+			last_user_agent VARCHAR(255) DEFAULT NULL,
+			status ENUM('open','ignored') NOT NULL DEFAULT 'open',
+			first_seen DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			last_seen DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			UNIQUE KEY idx_path_hash (path_hash),
+			KEY idx_status (status),
+			KEY idx_last_seen (last_seen)
+		) {$charset_collate};";
+
 		dbDelta( $sql_action_queue );
 		dbDelta( $sql_agent_runs );
 		dbDelta( $sql_page_scores );
@@ -831,6 +848,7 @@ class Lifecycle {
 		dbDelta( $sql_content_briefs );
 		dbDelta( $sql_link_prospects );
 		dbDelta( $sql_schema_templates );
+		dbDelta( $sql_404_log );
 
 		// Additional indexes for 500K+ post sites (FR-705).
 		// dbDelta does not support ADD INDEX on existing tables, so we use direct queries.

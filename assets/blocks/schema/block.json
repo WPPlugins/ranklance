@@ -1,0 +1,24 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "ranklance/schema",
+	"version": "2.1.0",
+	"title": "Ranklance Custom Schema",
+	"category": "widgets",
+	"icon": "editor-code",
+	"description": "Emit custom JSON-LD structured data for this page. Outputs nothing visible.",
+	"keywords": [ "schema", "json-ld", "structured data", "seo" ],
+	"textdomain": "ranklance",
+	"attributes": {
+		"json": {
+			"type": "string",
+			"default": ""
+		}
+	},
+	"supports": {
+		"html": false,
+		"multiple": true,
+		"inserter": true
+	},
+	"editorScript": "ranklance-schema-editor"
+}
