@@ -112,6 +112,12 @@ class Plugin {
 		$aeo_scorer    = new SEO\AEO_Scorer( $entity_scorer );
 		$aeo_scorer->register_hooks();
 
+		// SEO title and meta description meta must be registered on every
+		// request, not only in wp-admin: the block editor saves them through
+		// the REST API (is_admin() is false there), and unregistered meta is
+		// silently dropped from the save. The editor UI hooks stay admin-only.
+		add_action( 'init', array( new SEO\Meta_Editor(), 'register_post_meta' ) );
+
 		// Readability scorer: computes a rule-based 0–100 score on save, stores
 		// it in post meta, and adds a post-list column. Registered in every
 		// context so the REST meta and save hook fire for the block editor too.
@@ -296,6 +302,10 @@ class Plugin {
 
 		$google_indexing = new Integrations\Google_Indexing_Client( $this->settings );
 		$google_indexing->register_hooks();
+
+		// Drop a post's audit row when it is unpublished or deleted. Bound here
+		// because block-editor saves run through REST, where is_admin() is false.
+		Crawler\Crawler::register_cleanup_hooks();
 	}
 
 	/**

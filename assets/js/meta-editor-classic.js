@@ -64,6 +64,25 @@
 		var seoDesc = $( '#ranklance-meta-description' ).val() || '';
 		var postTitle = $( '#title' ).val() || '';
 
+		// What the frontend uses when a field is empty: the post-type template.
+		var metaTemplate = config.metaTemplate || { templates: {}, tokens: {} };
+		var resolver = window.ranklanceMetaTemplate;
+		var templateTitle = '';
+		var templateDesc = '';
+		if ( resolver ) {
+			var live = {
+				title: postTitle,
+				excerpt: resolver.excerptFrom( $( '#excerpt' ).val() || '', $( '#content' ).val() || '' )
+			};
+			templateTitle = resolver.resolve( metaTemplate.templates.title, metaTemplate.tokens, live );
+			templateDesc = resolver.resolve( metaTemplate.templates.description, metaTemplate.tokens, live );
+		}
+		$( '#ranklance-meta-title' ).attr( 'placeholder', templateTitle || postTitle );
+		$( '#ranklance-meta-description' ).attr( 'placeholder', templateDesc );
+
+		seoTitle = seoTitle || templateTitle;
+		seoDesc = seoDesc || templateDesc;
+
 		var displayTitle = seoTitle || postTitle || '';
 		var titleWithSite = displayTitle + ' — ' + config.siteName;
 
@@ -96,7 +115,7 @@
 
 	$( document ).ready( function() {
 		// Bind input events.
-		$( '#ranklance-meta-title, #ranklance-meta-description, #title' ).on( 'input keyup', updatePreview );
+		$( '#ranklance-meta-title, #ranklance-meta-description, #title, #excerpt' ).on( 'input keyup', updatePreview );
 
 		// SERP view mode toggle.
 		$( '.ranklance-serp-toggle-btn' ).on( 'click', function() {

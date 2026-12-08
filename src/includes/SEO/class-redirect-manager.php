@@ -430,6 +430,6 @@ class Redirect_Manager {
 	private function get_request_path(): string {
 		$uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/';
 
-		return wp_parse_url( $uri, PHP_URL_PATH ) ?? '/';
+		return wp_parse_url( $uri, PHP_URL_PATH ) ?: '/'; // false on malformed URIs like "//".
 	}
 }

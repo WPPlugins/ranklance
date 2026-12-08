@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template file; variables are passed in scope, not true globals.
 
 $ranklance_post_types = get_post_types( array( 'public' => true ), 'objects' );
-$crawl_types          = (array) $settings->get( 'crawler.post_types', array( 'post', 'page' ) );
+$crawl_types          = (array) $settings->get( 'crawler.post_types', \Ranklance\Crawler\Crawler::default_post_types() );
 ?>
 
 <div class="ranklance-card">

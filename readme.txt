@@ -4,7 +4,7 @@ Tags: seo, schema, ai seo, structured data, aeo
 Requires at least: 6.8
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 2.0.0
+Stable tag: 2.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -105,7 +105,7 @@ Only when you have enabled the AI consent toggle and triggered or scheduled an a
 
 = Does Ranklance work with WooCommerce? =
 
-Yes. Ranklance generates Product, Offer, AggregateRating, and Review schema markup for WooCommerce product pages, and supports batch processing for stores with hundreds of products.
+Yes. WooCommerce adds its own Product markup to product pages, and Ranklance adds Organization, WebSite, WebPage and BreadcrumbList markup alongside it without duplicating Product. Product pages are included in the SEO audit.
 
 = What is AEO and why does it matter? =
 
@@ -124,6 +124,22 @@ Free tier users can access the WordPress.org support forum. Paid tier subscriber
 5. Settings — integrations and configuration.
 
 == Changelog ==
+
+= 2.1.0 =
+* Fixed: Ranklance schema now outputs when Yoast, Rank Math or AIOSEO is active (choose AEO-only mode to defer to them).
+* Fixed: The Schema Coverage card counts only schema verified on your live pages.
+* Fixed: The homepage title and description from Settings → General now appear on your front page.
+* Fixed: SEO title and description edits made in the block editor are saved.
+* Fixed: In Full mode, your SEO titles and title templates take priority over other SEO plugins.
+* Fixed: A title template containing %sitename% no longer shows the site name twice. Your SEO title or title template is now the complete page title, so include %sitename% where you want the site name.
+* Fixed: Pages that were unpublished or deleted no longer stay "not re-checked" on the Schema Coverage card.
+* Fixed: robots.txt points to the Ranklance sitemap and flags outdated sitemap lines.
+* Fixed: Schema settings that had no effect, stalled crawls and a stale dashboard.
+* Fixed: Turning off the XML sitemap now saves, and an invalid logo URL no longer blocks saving the Schema tab.
+* Improved: Knowledge Graph settings in one place, with Person or Organization and logo checks.
+* Improved: The editor shows what your title and meta templates will produce.
+* Improved: 404 Monitor separates real visitors from bots, filters scanner noise, and adds sorting, bulk actions and ignore patterns. Create a redirect to a relative path such as /sample-page/.
+* Removed: Notification settings that had no effect in the free plugin.
 
 = 2.0.0 =
 * New: robots.txt editor — edit your virtual robots.txt from the Settings screen.
@@ -154,6 +170,9 @@ Free tier users can access the WordPress.org support forum. Paid tier subscriber
 * AI *execution* features (agent team, auto-applying approval queue, third-party data, AEO monitoring, redirects, reports, agency multi-site) are available in Ranklance Pro.
 
 == Upgrade Notice ==
+
+= 2.1.0 =
+Fixes schema output alongside other SEO plugins, homepage meta, block-editor saves and robots.txt sitemap lines, and improves the 404 Monitor. SEO titles and title templates are now the full page title: add %sitename% where you want the site name.
 
 = 2.0.0 =
 Adds a redirect manager, 404 monitor, robots.txt editor, meta templates, breadcrumbs, readability score, FAQ/HowTo/TOC blocks, LocalBusiness schema, llms.txt, and instant indexing.

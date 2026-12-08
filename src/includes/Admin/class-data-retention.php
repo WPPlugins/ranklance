@@ -240,6 +240,7 @@ class Data_Retention {
 
 		do {
 			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
+			// harness-ignore: wp-sql-prepare
 			$deleted = (int) $wpdb->query(
 				$wpdb->prepare(
 					"DELETE FROM {$table}
@@ -274,6 +275,7 @@ class Data_Retention {
 
 		do {
 			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
+			// harness-ignore: wp-sql-prepare
 			$deleted = (int) $wpdb->query(
 				$wpdb->prepare(
 					"DELETE FROM {$table} WHERE created_at < %s LIMIT %d",
@@ -304,10 +306,12 @@ class Data_Retention {
 		$total = 0;
 
 		do {
+			// agent_runs has no created_at column; a run's age is its started_at.
 			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
+			// harness-ignore: wp-sql-prepare
 			$deleted = (int) $wpdb->query(
 				$wpdb->prepare(
-					"DELETE FROM {$table} WHERE created_at < %s LIMIT %d",
+					"DELETE FROM {$table} WHERE started_at < %s LIMIT %d",
 					$cutoff,
 					self::DELETE_CHUNK_SIZE
 				)

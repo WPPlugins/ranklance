@@ -79,6 +79,7 @@ class Page_Analyzer {
 	 *     has_howto: int,
 	 *     schema_types: string,
 	 *     schema_coverage: int,
+	 *     ranklance_schema: int,
 	 *     internal_links_out: int,
 	 *     issues: array<int, array{type: string, severity: string, message: string}>
 	 * }
@@ -151,6 +152,7 @@ class Page_Analyzer {
 			'has_howto'          => $signals['has_howto'],
 			'schema_types'       => $signals['schema_types'],
 			'schema_coverage'    => $signals['schema_coverage'],
+			'ranklance_schema'   => $schema_result['ranklance'],
 			'internal_links_out' => $signals['internal_links_out'],
 			'issues'             => $issues,
 		);
@@ -380,16 +382,22 @@ class Page_Analyzer {
 	 *
 	 * Extracts all JSON-LD script blocks, identifies schema types,
 	 * and calculates coverage against recommended types for the
-	 * page's content type.
+	 * page's content type. Also records whether Ranklance's own block
+	 * (class "ranklance-schema") is present, so the dashboard reports
+	 * schema Ranklance actually emitted rather than any plugin's, and
+	 * flags a top-level @type that appears in more than one block
+	 * (e.g. Product from both Ranklance and WooCommerce).
 	 *
 	 * @since 1.0.0
 	 *
 	 * @param \DOMDocument $doc The parsed HTML document.
-	 * @return array{types: string, coverage: int, issues: array<int, array{type: string, severity: string, message: string}>}
+	 * @return array{types: string, coverage: int, ranklance: int, issues: array<int, array{type: string, severity: string, message: string}>}
 	 */
 	private function check_schema( \DOMDocument $doc ): array {
-		$issues = array();
-		$types  = array();
+		$issues         = array();
+		$types          = array();
+		$has_ranklance  = false;
+		$blocks_by_type = array();
 
 		$scripts = $doc->getElementsByTagName( 'script' );
 		foreach ( $scripts as $script ) {
@@ -398,7 +406,7 @@ class Page_Analyzer {
 			}
 
 			$json = json_decode( $script->textContent, true ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHP DOMNode property.
-			if ( null === $json ) {
+			if ( ! is_array( $json ) ) {
 				$issues[] = array(
 					'type'     => 'invalid_schema_json',
 					'severity' => 'critical',
@@ -407,7 +415,25 @@ class Page_Analyzer {
 				continue;
 			}
 
+			if ( in_array( 'ranklance-schema', explode( ' ', $script->getAttribute( 'class' ) ), true ) ) {
+				$has_ranklance = true;
+			}
+
 			$types = array_merge( $types, $this->extract_schema_types( $json ) );
+
+			foreach ( array_unique( $this->top_level_schema_types( $json ) ) as $type ) {
+				$blocks_by_type[ $type ] = ( $blocks_by_type[ $type ] ?? 0 ) + 1;
+			}
+		}
+
+		foreach ( $blocks_by_type as $type => $block_count ) {
+			if ( $block_count > 1 ) {
+				$issues[] = array(
+					'type'     => 'duplicate_schema_type',
+					'severity' => 'warning',
+					'message'  => sprintf( '%1$s schema appears in %2$d separate JSON-LD blocks, likely from different plugins. Search engines may read conflicting data.', $type, $block_count ),
+				);
+			}
 		}
 
 		$types = array_unique( $types );
@@ -426,10 +452,42 @@ class Page_Analyzer {
 		$coverage    = empty( $recommended ) ? 0 : (int) round( ( count( $found ) / count( $recommended ) ) * 100 );
 
 		return array(
-			'types'    => implode( ',', $types ),
-			'coverage' => min( $coverage, 100 ),
-			'issues'   => $issues,
+			'types'     => implode( ',', $types ),
+			'coverage'  => min( $coverage, 100 ),
+			'ranklance' => $has_ranklance ? 1 : 0,
+			'issues'    => $issues,
 		);
+	}
+
+	/**
+	 * Returns the @type values of a JSON-LD block's top-level nodes.
+	 *
+	 * Top level means the members of @graph, the items of a JSON array,
+	 * or the block itself; nested nodes (an Offer inside a Product) are
+	 * ignored, so only entities that compete for the same page count.
+	 *
+	 * @since 2.1.1
+	 *
+	 * @param array $json The decoded JSON-LD data.
+	 * @return array<int, string> Top-level schema type strings.
+	 */
+	private function top_level_schema_types( array $json ): array {
+		if ( isset( $json['@graph'] ) && is_array( $json['@graph'] ) ) {
+			$nodes = $json['@graph'];
+		} elseif ( isset( $json[0] ) ) {
+			$nodes = $json;
+		} else {
+			$nodes = array( $json );
+		}
+
+		$types = array();
+		foreach ( $nodes as $node ) {
+			if ( is_array( $node ) && isset( $node['@type'] ) ) {
+				$types = array_merge( $types, (array) $node['@type'] );
+			}
+		}
+
+		return array_values( array_filter( $types, 'is_string' ) );
 	}
 
 	/**

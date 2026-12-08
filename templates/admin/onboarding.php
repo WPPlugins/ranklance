@@ -2,7 +2,7 @@
 /**
  * Onboarding wizard template.
  *
- * Four-step setup wizard: site type, integrations, agents, notifications.
+ * Three-step setup wizard: site type, integrations, agents.
  *
  * @package Ranklance
  * @since   1.0.0
@@ -26,13 +26,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 	<div class="ranklance-onboarding-progress">
 		<div class="ranklance-progress-bar">
-			<div class="ranklance-progress-fill" id="ranklance-progress-fill" style="width: 25%;"></div>
+			<div class="ranklance-progress-fill" id="ranklance-progress-fill" style="width: 33%;"></div>
 		</div>
 		<div class="ranklance-steps-indicator">
 			<span class="ranklance-step-dot active" data-step="1">1</span>
 			<span class="ranklance-step-dot" data-step="2">2</span>
 			<span class="ranklance-step-dot" data-step="3">3</span>
-			<span class="ranklance-step-dot" data-step="4">4</span>
 		</div>
 	</div>
 
@@ -74,18 +73,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 			<p class="ranklance-field">
 				<label for="ranklance-brand-name"><?php esc_html_e( 'Site / Brand Name', 'ranklance' ); ?></label>
 				<input type="text" id="ranklance-brand-name" name="brand_name" class="regular-text"
-					value="<?php echo esc_attr( (string) $settings->get( 'general.brand_name', get_bloginfo( 'name' ) ) ); ?>" />
+					value="<?php echo esc_attr( (string) ( $settings->get( 'schema.org_name', '' ) ?: get_bloginfo( 'name' ) ) ); ?>" />
 			</p>
 			<p class="ranklance-field">
 				<span class="ranklance-field-label"><?php esc_html_e( 'This site represents', 'ranklance' ); ?></span>
-				<?php $ranklance_entity = (string) $settings->get( 'general.entity_type', 'organization' ); ?>
+				<?php $ranklance_entity = (string) $settings->get( 'schema.org_type', 'organization' ); ?>
 				<label><input type="radio" name="entity_type" value="organization" <?php checked( 'person' !== $ranklance_entity ); ?> /> <?php esc_html_e( 'An organisation', 'ranklance' ); ?></label>
 				<label><input type="radio" name="entity_type" value="person" <?php checked( 'person' === $ranklance_entity ); ?> /> <?php esc_html_e( 'A person', 'ranklance' ); ?></label>
 			</p>
 			<p class="ranklance-field">
 				<label for="ranklance-brand-logo"><?php esc_html_e( 'Logo URL', 'ranklance' ); ?></label>
 				<input type="url" id="ranklance-brand-logo" name="brand_logo" class="regular-text"
-					value="<?php echo esc_url( (string) $settings->get( 'general.brand_logo', '' ) ); ?>"
+					value="<?php echo esc_attr( (string) $settings->get( 'schema.org_logo', '' ) ); ?>"
 					placeholder="https://example.com/logo.png" />
 			</p>
 		</div>
@@ -174,32 +173,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 				</label>
 			<?php endforeach; ?>
 		</div>
-	</div>
-
-	<div class="ranklance-onboarding-step" data-step="4">
-		<h2><?php esc_html_e( 'Notification Preferences', 'ranklance' ); ?></h2>
-		<p><?php esc_html_e( 'How would you like to be notified about agent activity?', 'ranklance' ); ?></p>
-
-		<table class="form-table">
-			<tr>
-				<th scope="row"><?php esc_html_e( 'Digest Frequency', 'ranklance' ); ?></th>
-				<td>
-					<select id="ranklance-onboard-digest">
-						<option value="daily"><?php esc_html_e( 'Daily', 'ranklance' ); ?></option>
-						<option value="weekly"><?php esc_html_e( 'Weekly', 'ranklance' ); ?></option>
-						<option value="instant"><?php esc_html_e( 'Instant', 'ranklance' ); ?></option>
-						<option value="never"><?php esc_html_e( 'Never', 'ranklance' ); ?></option>
-					</select>
-				</td>
-			</tr>
-			<tr>
-				<th scope="row"><?php esc_html_e( 'Email', 'ranklance' ); ?></th>
-				<td>
-					<input type="email" id="ranklance-onboard-email" class="regular-text"
-						value="<?php echo esc_attr( get_option( 'admin_email' ) ); ?>" />
-				</td>
-			</tr>
-		</table>
 	</div>
 
 	<div class="ranklance-onboarding-nav">

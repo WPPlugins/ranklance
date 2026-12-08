@@ -179,4 +179,52 @@ class Robots_Editor {
 	public static function has_physical_file(): bool {
 		return file_exists( ABSPATH . 'robots.txt' );
 	}
+
+	/**
+	 * Finds "Sitemap:" lines that point at sitemaps this site does not serve.
+	 *
+	 * While Ranklance serves /sitemap.xml it disables WordPress core's
+	 * /wp-sitemap.xml, and /sitemap_index.xml is the index URL of Yoast,
+	 * Rank Math and similar plugins, typically left behind after switching.
+	 * Search engines that follow these lines get a 404.
+	 *
+	 * @since 2.1.1
+	 *
+	 * @param string $text Robots.txt content or custom rules.
+	 * @return array<int, string> The offending lines, trimmed.
+	 */
+	public static function find_stale_sitemap_lines( string $text ): array {
+		$stale = array();
+
+		foreach ( preg_split( '/\r\n|\r|\n/', $text ) ?: array() as $line ) {
+			$line = trim( $line );
+			if ( ! preg_match( '/^sitemap\s*:\s*(\S+)/i', $line, $m ) ) {
+				continue;
+			}
+
+			$path = strtolower( (string) wp_parse_url( $m[1], PHP_URL_PATH ) );
+			if ( str_ends_with( $path, '/sitemap_index.xml' ) || str_ends_with( $path, '/wp-sitemap.xml' ) ) {
+				$stale[] = $line;
+			}
+		}
+
+		return $stale;
+	}
+
+	/**
+	 * Reads the physical robots.txt at the web root, if there is one.
+	 *
+	 * @since 2.1.1
+	 *
+	 * @return string File contents, or empty string when absent/unreadable.
+	 */
+	public static function get_physical_contents(): string {
+		if ( ! self::has_physical_file() ) {
+			return '';
+		}
+
+		$contents = file_get_contents( ABSPATH . 'robots.txt' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file at the web root.
+
+		return is_string( $contents ) ? $contents : '';
+	}
 }

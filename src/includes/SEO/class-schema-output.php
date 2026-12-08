@@ -71,6 +71,42 @@ class Schema_Output {
 		}
 
 		add_action( 'wp_head', array( $this, 'output_schema' ), 1 );
+
+		if ( $this->is_full_mode() ) {
+			$this->disable_competing_schema();
+		}
+	}
+
+	/**
+	 * Whether the site owner chose Full Mode in the coexistence chooser.
+	 *
+	 * Full Mode means Ranklance owns all SEO output, so its schema must be
+	 * emitted even when Yoast, Rank Math or AIOSEO is also active.
+	 *
+	 * @since 2.1.0
+	 *
+	 * @return bool True when the `mode` setting is 'full'.
+	 */
+	private function is_full_mode(): bool {
+		return 'full' === $this->settings->get( 'mode', '' );
+	}
+
+	/**
+	 * Switches off the JSON-LD output of competing SEO plugins.
+	 *
+	 * Used in Full Mode so the page carries a single @graph (Ranklance's)
+	 * instead of two overlapping ones. Each filter is the plugin's own
+	 * documented switch; registering it is harmless when that plugin is
+	 * not installed.
+	 *
+	 * @since 2.1.0
+	 *
+	 * @return void
+	 */
+	private function disable_competing_schema(): void {
+		add_filter( 'wpseo_json_ld_output', '__return_false' );            // Yoast SEO.
+		add_filter( 'rank_math/json_ld', '__return_empty_array', 99 );     // Rank Math.
+		add_filter( 'aioseo_schema_disable', '__return_true' );            // All in One SEO.
 	}
 
 	/**
@@ -120,8 +156,9 @@ class Schema_Output {
 		}
 
 		echo "\n<!-- Ranklance JSON-LD -->\n";
+		// The class lets the crawler tell Ranklance's block from other plugins' (coverage metric).
 		// harness-ignore: wp-no-inline-script
-		printf( '<script type="application/ld+json">%s</script>' . "\n", $json ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $json is wp_json_encode() output built in build_json() without JSON_UNESCAPED_SLASHES, so slashes are escaped and a "</script>" in content cannot break out; HTML-escaping here would corrupt valid JSON-LD.
+		printf( '<script type="application/ld+json" class="ranklance-schema">%s</script>' . "\n", $json ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $json is wp_json_encode() output built in build_json() without JSON_UNESCAPED_SLASHES, so slashes are escaped and a "</script>" in content cannot break out; HTML-escaping here would corrupt valid JSON-LD.
 	}
 
 	/**
@@ -264,6 +301,35 @@ class Schema_Output {
 	}
 
 	/**
+	 * Whether a string is usable as a schema logo/image URL.
+	 *
+	 * Requires an absolute http(s) URL whose host has a dot (so a bare word
+	 * that sanitize_url() turned into "http://wisdmlabs" fails), and, when
+	 * the path has a file extension, an image one. Extension-less URLs
+	 * (CDNs, image services) are accepted.
+	 *
+	 * @since 2.1.1
+	 *
+	 * @param string $url Candidate URL.
+	 * @return bool True when the URL can be emitted as an image.
+	 */
+	public static function is_valid_image_url( string $url ): bool {
+		$parts = wp_parse_url( trim( $url ) );
+
+		if ( ! is_array( $parts ) || empty( $parts['host'] ) || ! in_array( strtolower( $parts['scheme'] ?? '' ), array( 'http', 'https' ), true ) ) {
+			return false;
+		}
+
+		if ( false === strpos( $parts['host'], '.' ) ) {
+			return false;
+		}
+
+		$extension = strtolower( pathinfo( $parts['path'] ?? '', PATHINFO_EXTENSION ) );
+
+		return '' === $extension || in_array( $extension, array( 'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif' ), true );
+	}
+
+	/**
 	 * Builds the @graph array of schema nodes for the current page.
 	 *
 	 * Determines the page type and assembles the appropriate
@@ -294,7 +360,9 @@ class Schema_Output {
 			if ( $post instanceof \WP_Post ) {
 				$graph[] = $this->get_webpage_schema( $post );
 				$graph[] = $this->get_article_schema( $post );
-				$graph   = array_merge( $graph, $this->get_breadcrumb_schema( $post ) );
+				if ( $this->settings->get( 'schema.breadcrumbs', true ) ) {
+					$graph = array_merge( $graph, $this->get_breadcrumb_schema( $post ) );
+				}
 
 				// Merge agent-managed entities (FAQPage, HowTo, Product, etc.)
 				// stored by the Schema Executor, skipping any @type already
@@ -389,15 +457,23 @@ class Schema_Output {
 			$url = home_url( '/' );
 		}
 
+		$is_person = 'person' === $this->settings->get( 'schema.org_type', 'organization' );
+
+		// The @id stays "#organization" for a Person too: WebSite and Article
+		// nodes reference it as publisher, and an @id is only an identifier.
 		$schema = array(
-			'@type' => 'Organization',
+			'@type' => $is_person ? 'Person' : 'Organization',
 			'@id'   => home_url( '/#organization' ),
 			'name'  => $name,
 			'url'   => $url,
 		);
 
-		// Logo: prefer the configured Organization logo, fall back to the theme's custom logo.
+		// Logo: prefer the configured logo, fall back to the theme's custom logo.
+		// An invalid stored value (e.g. "http://wisdmlabs") is dropped, not emitted.
 		$logo_url = (string) $this->settings->get( 'schema.org_logo', '' );
+		if ( ! self::is_valid_image_url( $logo_url ) ) {
+			$logo_url = '';
+		}
 		if ( '' === $logo_url ) {
 			$custom_logo_id = get_theme_mod( 'custom_logo' );
 			if ( $custom_logo_id ) {
@@ -409,7 +485,8 @@ class Schema_Output {
 		}
 
 		if ( '' !== $logo_url ) {
-			$schema['logo'] = array(
+			// schema.org Person has no "logo" property; a person's picture is "image".
+			$schema[ $is_person ? 'image' : 'logo' ] = array(
 				'@type' => 'ImageObject',
 				'url'   => $logo_url,
 			);
@@ -477,20 +554,26 @@ class Schema_Output {
 	 * @return array<string, mixed> WebSite schema node.
 	 */
 	private function get_website_schema(): array {
-		return array(
-			'@type'           => 'WebSite',
-			'@id'             => home_url( '/#website' ),
-			'name'            => get_bloginfo( 'name' ),
-			'url'             => home_url( '/' ),
-			'publisher'       => array(
+		$schema = array(
+			'@type'     => 'WebSite',
+			'@id'       => home_url( '/#website' ),
+			'name'      => get_bloginfo( 'name' ),
+			'url'       => home_url( '/' ),
+			'publisher' => array(
 				'@id' => home_url( '/#organization' ),
 			),
-			'potentialAction' => array(
+		);
+
+		// Sitelinks search box, unless switched off on the Schema tab.
+		if ( $this->settings->get( 'schema.searchaction', true ) ) {
+			$schema['potentialAction'] = array(
 				'@type'       => 'SearchAction',
 				'target'      => home_url( '/?s={search_term_string}' ),
 				'query-input' => 'required name=search_term_string',
-			),
-		);
+			);
+		}
+
+		return $schema;
 	}
 
 	/**
@@ -538,12 +621,14 @@ class Schema_Output {
 	 * @return array<string, mixed>|null Article schema node or null for non-post types.
 	 */
 	private function get_article_schema( \WP_Post $post ): ?array {
-		if ( 'post' !== $post->post_type ) {
+		// "Default Post Schema" on the Schema tab: BlogPosting (default), Article, or none ('').
+		$type = (string) $this->settings->get( 'schema.default_type', 'BlogPosting' );
+		if ( 'post' !== $post->post_type || ! in_array( $type, array( 'BlogPosting', 'Article' ), true ) ) {
 			return null;
 		}
 
 		$schema = array(
-			'@type'            => 'BlogPosting',
+			'@type'            => $type,
 			'@id'              => get_permalink( $post ) . '#article',
 			'headline'         => get_the_title( $post ),
 			'datePublished'    => get_the_date( 'c', $post ),
@@ -652,7 +737,9 @@ class Schema_Output {
 	 *
 	 * Detects competing SEO plugins that handle their own schema
 	 * output (Yoast, Rank Math, AIOSEO) and skips our output
-	 * to avoid duplicate structured data.
+	 * to avoid duplicate structured data — except in Full Mode, where
+	 * Ranklance's schema wins and the competitor's is switched off.
+	 * While no mode is chosen yet, the admin chooser notice is shown.
 	 *
 	 * @since 1.0.0
 	 *
@@ -660,7 +747,8 @@ class Schema_Output {
 	 */
 	private function should_skip_schema(): bool {
 		$all_settings = $this->settings->get_all();
-		if ( ! empty( $all_settings['disable_schema'] ) ) {
+		// "Enable Schema" on the Schema tab (schema.enabled); disable_schema is the legacy key.
+		if ( ! empty( $all_settings['disable_schema'] ) || ! $this->settings->get( 'schema.enabled', true ) ) {
 			return true;
 		}
 
@@ -677,6 +765,10 @@ class Schema_Output {
 		 */
 		if ( apply_filters( 'ranklance_skip_schema_output', false ) ) {
 			return true;
+		}
+
+		if ( $this->is_full_mode() ) {
+			return false;
 		}
 
 		return $this->detect_competing_schema_plugin();

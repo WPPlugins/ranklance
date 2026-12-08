@@ -72,12 +72,14 @@ $ranklance_post_types = get_post_types( array( 'public' => true ), 'objects' );
 			<td>
 				<input type="text" id="homepage_title" name="homepage_title" class="large-text"
 					value="<?php echo esc_attr( $settings->get( 'general.homepage_title', '' ) ); ?>" />
+				<p class="description"><?php esc_html_e( 'The full title of your homepage in search results. Leave empty to use the WordPress default (site title and tagline). If your homepage is a page with its own SEO title, that title is used instead.', 'ranklance' ); ?></p>
 			</td>
 		</tr>
 		<tr>
 			<th scope="row"><label for="homepage_description"><?php esc_html_e( 'Homepage Meta Description', 'ranklance' ); ?></label></th>
 			<td>
 				<textarea id="homepage_description" name="homepage_description" rows="3" class="large-text"><?php echo esc_textarea( $settings->get( 'general.homepage_description', '' ) ); ?></textarea>
+				<p class="description"><?php esc_html_e( 'The summary shown under your homepage in search results (about 120 to 158 characters). If your homepage is a page with its own SEO description, that description is used instead.', 'ranklance' ); ?></p>
 			</td>
 		</tr>
 	</table>
@@ -100,25 +102,10 @@ $ranklance_post_types = get_post_types( array( 'public' => true ), 'objects' );
 
 <div class="ranklance-card">
 	<h2><?php esc_html_e( 'Knowledge Graph', 'ranklance' ); ?></h2>
-	<table class="form-table">
-		<tr>
-			<th scope="row"><label for="knowledge_type"><?php esc_html_e( 'Entity Type', 'ranklance' ); ?></label></th>
-			<td>
-				<select id="knowledge_type" name="knowledge_type">
-					<option value="organization" <?php selected( $settings->get( 'general.knowledge_type', 'organization' ), 'organization' ); ?>><?php esc_html_e( 'Organization', 'ranklance' ); ?></option>
-					<option value="person" <?php selected( $settings->get( 'general.knowledge_type' ), 'person' ); ?>><?php esc_html_e( 'Person', 'ranklance' ); ?></option>
-				</select>
-			</td>
-		</tr>
-		<tr>
-			<th scope="row"><label for="knowledge_name"><?php esc_html_e( 'Name', 'ranklance' ); ?></label></th>
-			<td><input type="text" id="knowledge_name" name="knowledge_name" class="regular-text" value="<?php echo esc_attr( $settings->get( 'general.knowledge_name', '' ) ); ?>" /></td>
-		</tr>
-		<tr>
-			<th scope="row"><label for="knowledge_logo"><?php esc_html_e( 'Logo URL', 'ranklance' ); ?></label></th>
-			<td><input type="url" id="knowledge_logo" name="knowledge_logo" class="large-text" value="<?php echo esc_url( $settings->get( 'general.knowledge_logo', '' ) ); ?>" /></td>
-		</tr>
-	</table>
+	<p>
+		<?php esc_html_e( 'Your organization or person name, type and logo are set on the Schema tab.', 'ranklance' ); ?>
+		<a href="<?php echo esc_url( admin_url( 'admin.php?page=ranklance-settings&tab=schema' ) ); ?>"><?php esc_html_e( 'Edit Knowledge Graph', 'ranklance' ); ?></a>
+	</p>
 </div>
 
 <?php

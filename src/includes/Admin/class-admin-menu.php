@@ -214,8 +214,10 @@ class Admin_Menu {
 	public function enqueue_assets( string $hook_suffix ): void {
 		$suffix = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
 
-		// Editorial sidebar on post editor pages (built by wp-scripts).
-		if ( 'post.php' === $hook_suffix || 'post-new.php' === $hook_suffix ) {
+		// Editorial sidebar on block-editor screens only (built by wp-scripts):
+		// it needs wp.editPost, which the classic editor does not load.
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ( 'post.php' === $hook_suffix || 'post-new.php' === $hook_suffix ) && null !== $screen && $screen->is_block_editor() ) {
 			$editorial_asset_file = RANKLANCE_PLUGIN_DIR . 'assets/build/editorial-sidebar.asset.php';
 			$editorial_asset      = file_exists( $editorial_asset_file )
 				? require $editorial_asset_file
@@ -523,6 +525,7 @@ class Admin_Menu {
 	 * @return void
 	 */
 	public function render_404_monitor_page(): void {
+		\Ranklance\SEO\Not_Found_Monitor::purge_noise();
 		$this->render_template( 'monitor-404' );
 	}
 

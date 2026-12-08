@@ -248,14 +248,13 @@ class Onboarding {
 	 *
 	 * Expected POST parameters:
 	 * - _ajax_nonce: Nonce matching NONCE_ACTION.
-	 * - step: Integer step number (1-4).
+	 * - step: Integer step number (1-3).
 	 * - step_data: Array of key-value pairs for the step.
 	 *
 	 * Step mapping:
 	 * - 1 (site-type): Saves general.site_type.
 	 * - 2 (integrations): Saves encrypted GSC/GA4 tokens and Claude API key.
 	 * - 3 (agents): Saves enabled agents and their schedules.
-	 * - 4 (notifications): Saves notification preferences.
 	 *
 	 * @since 1.0.0
 	 *
@@ -273,7 +272,7 @@ class Onboarding {
 
 		$step = isset( $_POST['step'] ) ? absint( $_POST['step'] ) : 0;
 
-		if ( 0 === $step || $step > 4 ) {
+		if ( 0 === $step || $step > 3 ) {
 			wp_send_json_error(
 				array( 'message' => __( 'Invalid step number.', 'ranklance' ) )
 			);
@@ -286,7 +285,6 @@ class Onboarding {
 			1 => $this->save_site_type( $step_data ),
 			2 => $this->save_integrations( $step_data ),
 			3 => $this->save_agents( $step_data ),
-			4 => $this->save_notifications( $step_data ),
 		};
 
 		wp_send_json_success(
@@ -338,7 +336,9 @@ class Onboarding {
 	 * Persists the site type selected in step 1.
 	 *
 	 * Stores the site type value (e.g. blog, ecommerce, agency) under
-	 * general.site_type in the settings array.
+	 * general.site_type, and the site identity (name, organisation vs
+	 * person, logo) in the Knowledge Graph keys the schema output reads
+	 * (schema.org_*). An invalid logo URL is rejected with a message.
 	 *
 	 * @since 1.0.0
 	 *
@@ -346,6 +346,13 @@ class Onboarding {
 	 * @return void
 	 */
 	private function save_site_type( array $data ): void {
+		$logo = isset( $data['brand_logo'] ) ? trim( sanitize_text_field( $data['brand_logo'] ) ) : '';
+		if ( '' !== $logo && ! \Ranklance\SEO\Schema_Output::is_valid_image_url( $logo ) ) {
+			wp_send_json_error(
+				array( 'message' => __( 'Logo URL must be a full image address, like https://example.com/logo.png.', 'ranklance' ) )
+			);
+		}
+
 		$site_type = isset( $data['site_type'] )
 			? sanitize_text_field( $data['site_type'] )
 			: '';
@@ -354,32 +361,23 @@ class Onboarding {
 			$this->settings->set( 'general.site_type', $site_type );
 		}
 
-		// Site identity (name, organisation vs person, logo).
 		if ( isset( $data['brand_name'] ) ) {
 			$brand = sanitize_text_field( $data['brand_name'] );
 			if ( '' !== $brand ) {
-				$this->settings->set( 'general.brand_name', $brand );
-				// Seed the Organization schema name when not already set.
-				if ( '' === (string) $this->settings->get( 'schema.org_name', '' ) ) {
-					$this->settings->set( 'schema.org_name', $brand );
-				}
+				$this->settings->set( 'schema.org_name', $brand );
 			}
 		}
 
 		if ( isset( $data['entity_type'] ) ) {
-			$entity = 'person' === $data['entity_type'] ? 'person' : 'organization';
-			$this->settings->set( 'general.entity_type', $entity );
+			$this->settings->set( 'schema.org_type', 'person' === $data['entity_type'] ? 'person' : 'organization' );
 		}
 
-		if ( isset( $data['brand_logo'] ) ) {
-			$logo = esc_url_raw( $data['brand_logo'] );
-			if ( '' !== $logo ) {
-				$this->settings->set( 'general.brand_logo', $logo );
-				if ( '' === (string) $this->settings->get( 'schema.org_logo', '' ) ) {
-					$this->settings->set( 'schema.org_logo', $logo );
-				}
-			}
+		if ( '' !== $logo ) {
+			$this->settings->set( 'schema.org_logo', esc_url_raw( $logo ) );
 		}
+
+		// Identity feeds the Organization/Person node on every page.
+		\Ranklance\SEO\Schema_Output::flush_cache();
 	}
 
 	/**
@@ -440,40 +438,6 @@ class Onboarding {
 				$schedule[ sanitize_key( $agent_slug ) ] = sanitize_text_field( $frequency );
 			}
 			$this->settings->set( 'agents.schedule', $schedule );
-		}
-	}
-
-	/**
-	 * Persists notification preferences from step 4.
-	 *
-	 * Stores email notification toggle, email address, and Slack webhook
-	 * URL if provided.
-	 *
-	 * @since 1.0.0
-	 *
-	 * @param array<string, mixed> $data Step data containing 'email_enabled', 'email_address', 'slack_webhook'.
-	 * @return void
-	 */
-	private function save_notifications( array $data ): void {
-		if ( isset( $data['email_enabled'] ) ) {
-			$this->settings->set(
-				'notifications.email_enabled',
-				rest_sanitize_boolean( $data['email_enabled'] )
-			);
-		}
-
-		if ( ! empty( $data['email_address'] ) ) {
-			$email = sanitize_email( $data['email_address'] );
-			if ( '' !== $email ) {
-				$this->settings->set( 'notifications.email_address', $email );
-			}
-		}
-
-		if ( ! empty( $data['slack_webhook'] ) ) {
-			$url = esc_url_raw( $data['slack_webhook'] );
-			if ( '' !== $url ) {
-				$this->settings->set( 'notifications.slack_webhook', $url );
-			}
 		}
 	}
 

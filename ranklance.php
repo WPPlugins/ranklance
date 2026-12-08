@@ -14,7 +14,7 @@
  * Plugin Name:       Ranklance — AI SEO and AEO Execution
  * Plugin URI:        https://ranklance.wisdmlabs.net/
  * Description:       SEO + AEO plugin that executes optimizations, not just diagnoses them. AI agents analyze, propose, and apply changes with human approval.
- * Version:           2.0.0
+ * Version:           2.1.0
  * Requires at least: 6.8
  * Requires PHP:      8.2
  * Author:            WisdmLabs
@@ -37,7 +37,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @since 1.0.0
  */
-define( 'RANKLANCE_VERSION', '2.0.0' );
+define( 'RANKLANCE_VERSION', '2.1.0' );
 
 /**
  * Plugin file path constant.
@@ -72,7 +72,7 @@ define( 'RANKLANCE_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
  *
  * @since 1.0.0
  */
-define( 'RANKLANCE_DB_VERSION', '2.1.0' );
+define( 'RANKLANCE_DB_VERSION', '2.1.2' );
 
 /**
  * Minimum PHP version required.

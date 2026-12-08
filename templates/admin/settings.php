@@ -26,7 +26,6 @@ $ranklance_tabs = array(
 	'meta_templates' => __( 'Meta Templates', 'ranklance' ),
 	'integrations'   => __( 'Integrations', 'ranklance' ),
 	'agents'         => __( 'Agents', 'ranklance' ),
-	'notifications'  => __( 'Notifications', 'ranklance' ),
 	'crawler'        => __( 'Crawler', 'ranklance' ),
 	'schema'         => __( 'Schema', 'ranklance' ),
 	'local_business' => __( 'Local Business', 'ranklance' ),

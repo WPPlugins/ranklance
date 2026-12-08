@@ -160,10 +160,11 @@ class Conflict_Detector {
 		$this->settings->set( 'aeo_only_mode', 'aeo_only' === $mode );
 		delete_option( self::OPTION_DEACTIVATED );
 
-		// Schema output varies by mode; flush its cache.
+		// Schema output and the dashboard's schema card vary by mode; flush both.
 		if ( class_exists( '\Ranklance\SEO\Schema_Output' ) ) {
 			Schema_Output::flush_cache();
 		}
+		\Ranklance\Admin\Dashboard_Data::flush_cache();
 
 		wp_safe_redirect( remove_query_arg( array( 'ranklance_set_mode', '_wpnonce' ) ) );
 		exit;

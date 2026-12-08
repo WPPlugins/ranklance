@@ -563,30 +563,170 @@
 	gap: 4px 0;
 }
 
-/* 404 Monitor Actions column: keep the target input + "Create 301" button on
-   one line, with Delete on its own line below, instead of a tall stacked cell. */
+/* 404 Monitor */
+.ranklance-404-summary {
+	margin: 12px 0 8px;
+	font-weight: 600;
+}
+
+.ranklance-404-summary .description {
+	font-weight: 400;
+}
+
+.ranklance-404-table td {
+	vertical-align: middle;
+}
+
+.ranklance-404-table .column-path {
+	width: 24%;
+}
+
+.ranklance-404-table .column-path code {
+	word-break: break-all;
+	background: #f0f0f1;
+}
+
+.ranklance-404-table .column-hits {
+	width: 60px;
+}
+
+/* .widefat th sets text-align: left; match the right-aligned numbers. */
+.ranklance-404-table th.ranklance-num {
+	text-align: right;
+}
+
+.ranklance-404-table .column-last-seen {
+	width: 110px;
+	white-space: nowrap;
+}
+
+.ranklance-404-table .column-referrer {
+	width: 18%;
+}
+
+.ranklance-404-referrer {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.ranklance-404-none {
+	color: #8c8f94;
+}
+
+.ranklance-404-table .column-source {
+	width: 120px;
+}
+
+.ranklance-404-source {
+	display: inline-block;
+	padding: 1px 8px;
+	border-radius: 10px;
+	font-size: 12px;
+	line-height: 18px;
+	background: #f0f0f1;
+	color: #50575e;
+}
+
+/* A broken link on the site itself is the most fixable kind of 404. */
+.ranklance-404-source--internal {
+	background: #fcf0f1;
+	color: #8a2424;
+}
+
+.ranklance-404-source--visitor {
+	background: #fcf9e8;
+	color: #614200;
+}
+
+.ranklance-404-table th.sortable a,
+.ranklance-404-table th.sorted a {
+	display: inline-flex;
+}
+
+.ranklance-404-patterns {
+	margin-top: 24px;
+}
+
+.ranklance-404-patterns h2 {
+	margin-top: 0;
+}
+
+.ranklance-404-table .column-actions {
+	width: 32%;
+}
+
+.ranklance-404-actions {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
 .ranklance-404-redirect-form {
 	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
+	flex: 1;
 	gap: 6px;
-	margin-bottom: 6px;
+	min-width: 0;
 }
 
-.ranklance-404-redirect-form input[type="url"] {
-	flex: 1 1 200px;
-	min-width: 160px;
-	margin: 0;
+.ranklance-404-redirect-form input[name="target"] {
+	flex: 1;
+	min-width: 0;
 }
 
-/* 404 Monitor column widths (table is table-layout: fixed): slim Hits,
-   give Actions the room the redirect form needs. */
-#ranklance-404-table th:nth-child(2),
-#ranklance-404-table td:nth-child(2) {
-	width: 56px;
-	text-align: left;
+.ranklance-404-delete-form {
+	flex-shrink: 0;
 }
 
-#ranklance-404-table th:nth-child(5) {
-	width: 42%;
+.ranklance-404-delete.button-link {
+	color: #b32d2e;
+}
+
+.ranklance-404-delete.button-link:hover,
+.ranklance-404-delete.button-link:focus {
+	color: #8a2424;
+}
+
+@media screen and (max-width: 782px) {
+	.ranklance-404-table thead {
+		display: none;
+	}
+
+	.ranklance-404-table,
+	.ranklance-404-table tbody,
+	.ranklance-404-table tr,
+	.ranklance-404-table td {
+		display: block;
+		width: auto !important;
+	}
+
+	.ranklance-404-table td {
+		padding: 4px 10px;
+		text-align: left;
+	}
+
+	/* Core's list-table CSS absolutely positions this label with a long
+	   selector; repeat it plus our class so these rules win. */
+	.wp-list-table.ranklance-404-table tr:not(.inline-edit-row):not(.no-items) td:not(.column-primary)::before {
+		content: attr(data-colname) ": ";
+		position: static;
+		display: inline;
+		width: auto;
+		font-weight: 600;
+	}
+
+	.wp-list-table.ranklance-404-table tr:not(.inline-edit-row):not(.no-items) td.column-path::before,
+	.wp-list-table.ranklance-404-table tr:not(.inline-edit-row):not(.no-items) td.column-actions::before {
+		content: none;
+	}
+
+	.ranklance-404-actions {
+		flex-wrap: wrap;
+		padding-bottom: 8px;
+	}
+
+	.ranklance-404-redirect-form {
+		flex-basis: 100%;
+	}
 }

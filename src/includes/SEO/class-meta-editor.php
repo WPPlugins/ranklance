@@ -63,7 +63,6 @@ class Meta_Editor {
 	 * @return void
 	 */
 	public function register_hooks(): void {
-		add_action( 'init', array( $this, 'register_post_meta' ) );
 		add_action( 'add_meta_boxes', array( $this, 'add_meta_box' ) );
 		add_action( 'save_post', array( $this, 'save_meta_box' ), 10, 2 );
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_gutenberg_assets' ) );
@@ -165,7 +164,9 @@ class Meta_Editor {
 				array( $this, 'render_meta_box' ),
 				$post_type,
 				'normal',
-				'high'
+				'high',
+				// Classic editor only: the block editor has the sidebar, and the metabox's stale copy would overwrite its edits on save.
+				array( '__back_compat_meta_box' => true )
 			);
 		}
 	}
@@ -284,16 +285,19 @@ class Meta_Editor {
 				'version'      => RANKLANCE_VERSION,
 			);
 
+		$this->register_template_script( $suffix );
+
 		wp_enqueue_script(
 			'ranklance-meta-editor-sidebar',
 			RANKLANCE_PLUGIN_URL . 'assets/build/meta-editor-sidebar.js',
-			$sidebar_asset['dependencies'],
+			array_unique( array_merge( (array) $sidebar_asset['dependencies'], array( 'ranklance-meta-template' ) ) ),
 			$sidebar_asset['version'],
 			true
 		);
 
 		$ranklance_post = get_post();
 		$post_id        = ( $ranklance_post instanceof \WP_Post ) ? (int) $ranklance_post->ID : 0;
+		$post_object    = $ranklance_post instanceof \WP_Post ? $ranklance_post : null;
 
 		wp_localize_script(
 			'ranklance-meta-editor-sidebar',
@@ -317,7 +321,10 @@ class Meta_Editor {
 				'nonce'            => wp_create_nonce( 'ranklance_admin_nonce' ),
 				'ogImageSmall'     => $post_id > 0 ? Open_Graph::is_og_image_undersized( $post_id ) : false,
 				'aeo'              => $this->build_aeo_snapshot( $post_id ),
+				'metaTemplate'     => Meta_Template_Resolver::editor_data( $post_object, $screen->post_type ),
 				'i18n'             => array(
+					'titleFromTemplate' => __( 'Using your template. Type to override.', 'ranklance' ),
+					'descFromTemplate'  => __( 'Using your template. Type to override.', 'ranklance' ),
 					'panelTitle'     => __( 'SEO Title & Description', 'ranklance' ),
 					'titleLabel'     => __( 'SEO Title', 'ranklance' ),
 					'titleHelp'      => __( 'Leave blank to use the post title.', 'ranklance' ),
@@ -426,6 +433,24 @@ class Meta_Editor {
 	}
 
 	/**
+	 * Registers the shared template resolver used by both editor scripts.
+	 *
+	 * @since 2.1.1
+	 *
+	 * @param string $suffix '.min' in production, '' with SCRIPT_DEBUG.
+	 * @return void
+	 */
+	private function register_template_script( string $suffix ): void {
+		wp_register_script(
+			'ranklance-meta-template',
+			RANKLANCE_PLUGIN_URL . 'assets/js/meta-template' . $suffix . '.js',
+			array(),
+			RANKLANCE_VERSION,
+			true
+		);
+	}
+
+	/**
 	 * Enqueues classic editor metabox assets on post edit screens.
 	 *
 	 * Only loads when the classic editor is active (block editor not in use)
@@ -460,13 +485,17 @@ class Meta_Editor {
 			RANKLANCE_VERSION
 		);
 
+		$this->register_template_script( $suffix );
+
 		wp_enqueue_script(
 			'ranklance-meta-editor-classic',
 			RANKLANCE_PLUGIN_URL . 'assets/js/meta-editor-classic' . $suffix . '.js',
-			array( 'jquery' ),
+			array( 'jquery', 'ranklance-meta-template' ),
 			RANKLANCE_VERSION,
 			true
 		);
+
+		$ranklance_post = get_post();
 
 		wp_localize_script(
 			'ranklance-meta-editor-classic',
@@ -475,6 +504,7 @@ class Meta_Editor {
 				'siteName'       => get_bloginfo( 'name' ),
 				'titleMaxLength' => 60,
 				'descMaxLength'  => 160,
+				'metaTemplate'   => Meta_Template_Resolver::editor_data( $ranklance_post instanceof \WP_Post ? $ranklance_post : null, $screen->post_type ),
 				'i18n'           => array(
 					'charsRemaining' => __( 'characters remaining', 'ranklance' ),
 					'tooLong'        => __( 'Too long — may be truncated in search results.', 'ranklance' ),

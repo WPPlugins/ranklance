@@ -24,9 +24,14 @@ if ( ! current_user_can( 'manage_options' ) ) {
 
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template file; variables are passed in scope, not true globals.
 
-$ranklance_detector  = new \Ranklance\SEO\Conflict_Detector( $settings );
-$ranklance_mode      = $ranklance_detector->get_mode();
-$ranklance_conflicts = (array) get_option( 'ranklance_detected_conflicts', array() );
+$ranklance_detector    = new \Ranklance\SEO\Conflict_Detector( $settings );
+$ranklance_mode        = $ranklance_detector->get_mode();
+$ranklance_conflicts   = (array) get_option( 'ranklance_detected_conflicts', array() );
+$ranklance_mode_labels = array(
+	''         => __( 'Not set', 'ranklance' ),
+	'full'     => __( 'Full', 'ranklance' ),
+	'aeo_only' => __( 'AEO-Only', 'ranklance' ),
+);
 
 /**
  * Builds a nonce-protected mode-action URL.
@@ -77,7 +82,7 @@ $ranklance_tag_types = array(
 			printf(
 				/* translators: %s: current mode label. */
 				esc_html__( 'Current mode: %s', 'ranklance' ),
-				'<strong>' . esc_html( '' === $ranklance_mode ? __( 'Not set', 'ranklance' ) : ucfirst( str_replace( '_', '-', $ranklance_mode ) ) ) . '</strong>'
+				'<strong>' . esc_html( $ranklance_mode_labels[ $ranklance_mode ] ?? $ranklance_mode ) . '</strong>'
 			);
 			?>
 		</p>

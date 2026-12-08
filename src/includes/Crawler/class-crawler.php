@@ -131,6 +131,159 @@ class Crawler {
 	}
 
 	/**
+	 * Hooks the removal of a post's audit results when it stops being public.
+	 *
+	 * Registered in every request context (admin, REST, cron) so unpublishing
+	 * or deleting a post from anywhere clears it from the Schema Coverage
+	 * card and audit counts straight away, without waiting for the next crawl.
+	 *
+	 * @since 2.1.0
+	 *
+	 * @return void
+	 */
+	public static function register_cleanup_hooks(): void {
+		add_action( 'deleted_post', array( static::class, 'forget_post' ) );
+		add_action( 'transition_post_status', array( static::class, 'on_post_status_change' ), 10, 3 );
+	}
+
+	/**
+	 * Forgets a post's audit results when it leaves the "publish" status.
+	 *
+	 * The crawler only audits published content, so a draft, private or
+	 * trashed post's old row could never be refreshed.
+	 *
+	 * @since 2.1.0
+	 *
+	 * @param string   $new_status New post status.
+	 * @param string   $old_status Previous post status.
+	 * @param \WP_Post $post       The post being transitioned.
+	 * @return void
+	 */
+	public static function on_post_status_change( $new_status, $old_status, $post ): void {
+		if ( 'publish' === $old_status && 'publish' !== $new_status && $post instanceof \WP_Post ) {
+			self::forget_post( (int) $post->ID );
+		}
+	}
+
+	/**
+	 * Deletes one post's audit row and stored audit issues.
+	 *
+	 * @since 2.1.0
+	 *
+	 * @param int $post_id WordPress post ID.
+	 * @return void
+	 */
+	public static function forget_post( $post_id ): void {
+		self::delete_scores( array( (int) $post_id ) );
+	}
+
+	/**
+	 * Deletes audit rows for every post not in the given list.
+	 *
+	 * Called at the start of a crawl with the IDs it is about to visit, so
+	 * the stored results always match what the latest audit covers.
+	 *
+	 * @since 2.1.0
+	 *
+	 * @param array<int, int> $keep_ids Post IDs whose rows stay.
+	 * @return int Number of rows removed.
+	 */
+	public static function prune_scores_except( array $keep_ids ): int {
+		global $wpdb;
+
+		$table = esc_sql( $wpdb->prefix . 'ranklance_page_scores' );
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom table with prefixed name.
+		// harness-ignore: wp-sql-prepare
+		$stored = $wpdb->get_col(
+			$wpdb->prepare( "SELECT post_id FROM {$table} WHERE site_id = %d", get_current_blog_id() )
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
+
+		$stale = array_diff( array_map( 'intval', (array) $stored ), array_map( 'intval', $keep_ids ) );
+
+		return self::delete_scores( array_values( $stale ) );
+	}
+
+	/**
+	 * Deletes audit rows for posts that are no longer published.
+	 *
+	 * One-time cleanup for sites updating from 2.0.0, whose tables kept rows
+	 * for posts unpublished or deleted since they were audited.
+	 *
+	 * @since 2.1.0
+	 *
+	 * @return int Number of rows removed.
+	 */
+	public static function prune_unpublished_scores(): int {
+		global $wpdb;
+
+		$table = esc_sql( $wpdb->prefix . 'ranklance_page_scores' );
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom table with prefixed name.
+		// harness-ignore: wp-sql-prepare
+		$stale = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT s.post_id FROM {$table} s
+				LEFT JOIN {$wpdb->posts} p ON p.ID = s.post_id
+				WHERE s.site_id = %d AND ( p.ID IS NULL OR p.post_status <> 'publish' )",
+				get_current_blog_id()
+			)
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
+
+		return self::delete_scores( array_map( 'intval', (array) $stale ) );
+	}
+
+	/**
+	 * Deletes the audit rows and stored issues of the given posts.
+	 *
+	 * Works in chunks so a large cleanup stays within query size limits,
+	 * and clears the dashboard cache so the cards reflect it at once.
+	 *
+	 * @since 2.1.0
+	 *
+	 * @param array<int, int> $post_ids Post IDs to forget.
+	 * @return int Number of rows removed.
+	 */
+	private static function delete_scores( array $post_ids ): int {
+		global $wpdb;
+
+		$post_ids = array_filter( $post_ids );
+		if ( empty( $post_ids ) ) {
+			return 0;
+		}
+
+		$table   = esc_sql( $wpdb->prefix . 'ranklance_page_scores' );
+		$site_id = get_current_blog_id();
+		$removed = 0;
+
+		foreach ( array_chunk( $post_ids, 500 ) as $chunk ) {
+			$placeholders = implode( ', ', array_fill( 0, count( $chunk ), '%d' ) );
+
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom table with prefixed name; placeholders built from the chunk size.
+			// harness-ignore: wp-sql-prepare
+			$removed += (int) $wpdb->query(
+				$wpdb->prepare(
+					"DELETE FROM {$table} WHERE site_id = %d AND post_id IN ( {$placeholders} )",
+					array_merge( array( $site_id ), $chunk )
+				)
+			);
+			// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, PluginCheck.Security.DirectDB.UnescapedDBParameter
+
+			foreach ( $chunk as $post_id ) {
+				delete_post_meta( $post_id, '_ranklance_audit_issues' );
+			}
+		}
+
+		if ( $removed > 0 ) {
+			\Ranklance\Admin\Dashboard_Data::flush_cache();
+		}
+
+		return $removed;
+	}
+
+	/**
 	 * Starts a full site crawl by discovering URLs and scheduling batches.
 	 *
 	 * Queries all published posts/pages/CPTs configured in settings,
@@ -148,6 +301,10 @@ class Crawler {
 		$post_types = $this->get_crawl_post_types();
 		$urls       = $this->discover_urls( $post_types );
 		$total      = count( $urls );
+
+		// Rows for pages this crawl will not visit (unpublished, deleted, or a
+		// post type no longer crawled) would otherwise stay "not re-checked" forever.
+		self::prune_scores_except( array_column( $urls, 'post_id' ) );
 
 		if ( 0 === $total ) {
 			return 0;
@@ -209,8 +366,9 @@ class Crawler {
 		$processed    = 0;
 
 		while ( $processed < $batch_size && $offset < $total ) {
-			// Check memory ceiling before each URL.
-			if ( memory_get_usage( true ) > ( $memory_limit * self::MEMORY_CEILING ) ) {
+			// Check memory ceiling before each URL, but always process at least one:
+			// a batch that stops before its first URL reschedules itself forever.
+			if ( $processed > 0 && memory_get_usage( true ) > ( $memory_limit * self::MEMORY_CEILING ) ) {
 				break;
 			}
 
@@ -242,6 +400,7 @@ class Crawler {
 		if ( $offset >= $total ) {
 			// Crawl complete.
 			delete_transient( self::RUN_TRANSIENT );
+			\Ranklance\Admin\Dashboard_Data::flush_cache();
 
 			/**
 			 * Fires when a site crawl completes.
@@ -350,10 +509,11 @@ class Crawler {
 				'has_howto'          => $result['has_howto'],
 				'schema_types'       => $result['schema_types'],
 				'schema_coverage'    => $result['schema_coverage'],
+				'ranklance_schema'   => $result['ranklance_schema'],
 				'internal_links_out' => $result['internal_links_out'],
 				'last_audited_at'    => current_time( 'mysql', true ),
 			),
-			array( '%d', '%d', '%s', '%s', '%d', '%d', '%d', '%d', '%d', '%s', '%d', '%d', '%s' )
+			array( '%d', '%d', '%s', '%s', '%d', '%d', '%d', '%d', '%d', '%s', '%d', '%d', '%d', '%s' )
 		);
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
@@ -417,13 +577,27 @@ class Crawler {
 	 * @return array<int, string> Post type slugs.
 	 */
 	private function get_crawl_post_types(): array {
-		$types = $this->settings->get( 'crawler.post_types', array( 'post', 'page' ) );
+		$types = $this->settings->get( 'crawler.post_types', self::default_post_types() );
 
 		if ( ! is_array( $types ) || empty( $types ) ) {
-			return array( 'post', 'page' );
+			return self::default_post_types();
 		}
 
 		return $types;
+	}
+
+	/**
+	 * Post types crawled until the site owner picks their own.
+	 *
+	 * Includes WooCommerce products when the `product` post type exists,
+	 * so a store's schema coverage reflects its product pages too.
+	 *
+	 * @since 2.1.1
+	 *
+	 * @return array<int, string> Post type slugs.
+	 */
+	public static function default_post_types(): array {
+		return post_type_exists( 'product' ) ? array( 'post', 'page', 'product' ) : array( 'post', 'page' );
 	}
 
 	/**
@@ -478,8 +652,13 @@ class Crawler {
 	private function get_memory_limit_bytes(): int {
 		$limit = ini_get( 'memory_limit' );
 
-		if ( empty( $limit ) || '-1' === $limit ) {
-			// Unlimited or unreadable — use a safe default.
+		if ( '-1' === trim( (string) $limit ) ) {
+			// Unlimited: no artificial ceiling (a 128 MB guess stalled crawls on busy sites).
+			return PHP_INT_MAX;
+		}
+
+		if ( empty( $limit ) ) {
+			// Unreadable — use a safe default.
 			return 128 * 1024 * 1024;
 		}
 

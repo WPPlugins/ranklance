@@ -75,6 +75,21 @@ class Dashboard_Data {
 	}
 
 	/**
+	 * Drops the cached dashboard data so the next load recomputes it.
+	 *
+	 * Called when what the cards show changes: an audit finishes, the
+	 * coexistence mode changes, or settings are saved. Without it the
+	 * dashboard could show up to CACHE_TTL-old numbers.
+	 *
+	 * @since 2.1.1
+	 *
+	 * @return void
+	 */
+	public static function flush_cache(): void {
+		delete_transient( self::CACHE_KEY );
+	}
+
+	/**
 	 * Returns all dashboard data, using cache when available.
 	 *
 	 * @since 1.0.0
@@ -372,14 +387,17 @@ class Dashboard_Data {
 	}
 
 	/**
-	 * Returns schema coverage summary.
+	 * Returns schema coverage summary, as verified on the rendered pages.
 	 *
-	 * Calculates the percentage of audited pages that have at least
-	 * one JSON-LD schema type detected.
+	 * Coverage is the share of audited pages where the crawler found
+	 * Ranklance's own JSON-LD block, not just any plugin's or theme's.
+	 * Pages audited before the crawler could tell the sources apart
+	 * (ranklance_schema IS NULL) are reported as unverified and left out
+	 * of the percentage, so an old audit cannot inflate it.
 	 *
 	 * @since 1.0.0
 	 *
-	 * @return array{coverage_percent: int, pages_with_schema: int, pages_without_schema: int}
+	 * @return array{coverage_percent: int, pages_with_schema: int, pages_other_schema: int, pages_without_schema: int, pages_unverified: int, last_audited_at: string|null, output_off: bool}
 	 */
 	private function get_schema_summary(): array {
 		global $wpdb;
@@ -390,32 +408,31 @@ class Dashboard_Data {
 		// harness-ignore: wp-sql-prepare
 		$row = $wpdb->get_row(
 			"SELECT
-				COUNT(*) AS total,
-				SUM( CASE WHEN schema_types != '' AND schema_types IS NOT NULL THEN 1 ELSE 0 END ) AS with_schema,
-				SUM( CASE WHEN schema_types = '' OR schema_types IS NULL THEN 1 ELSE 0 END ) AS without_schema
+				SUM( CASE WHEN ranklance_schema = 1 THEN 1 ELSE 0 END ) AS ranklance,
+				SUM( CASE WHEN ranklance_schema = 0 AND schema_types != '' AND schema_types IS NOT NULL THEN 1 ELSE 0 END ) AS other_only,
+				SUM( CASE WHEN ranklance_schema = 0 AND ( schema_types = '' OR schema_types IS NULL ) THEN 1 ELSE 0 END ) AS without_schema,
+				SUM( CASE WHEN ranklance_schema IS NULL THEN 1 ELSE 0 END ) AS unverified,
+				MAX( last_audited_at ) AS last_audited_at
 			FROM {$table}
 			WHERE last_audited_at IS NOT NULL",
 			ARRAY_A
 		);
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
-		if ( ! is_array( $row ) ) {
-			return array(
-				'coverage_percent'     => 0,
-				'pages_with_schema'    => 0,
-				'pages_without_schema' => 0,
-			);
-		}
-
-		$total    = max( 1, absint( $row['total'] ?? 0 ) );
-		$with     = absint( $row['with_schema'] ?? 0 );
+		$row      = is_array( $row ) ? $row : array();
+		$with     = absint( $row['ranklance'] ?? 0 );
+		$other    = absint( $row['other_only'] ?? 0 );
 		$without  = absint( $row['without_schema'] ?? 0 );
-		$coverage = ( absint( $row['total'] ?? 0 ) > 0 ) ? (int) round( ( $with / $total ) * 100 ) : 0;
+		$verified = $with + $other + $without;
 
 		return array(
-			'coverage_percent'     => $coverage,
+			'coverage_percent'     => $verified > 0 ? (int) round( ( $with / $verified ) * 100 ) : 0,
 			'pages_with_schema'    => $with,
+			'pages_other_schema'   => $other,
 			'pages_without_schema' => $without,
+			'pages_unverified'     => absint( $row['unverified'] ?? 0 ),
+			'last_audited_at'      => isset( $row['last_audited_at'] ) ? (string) $row['last_audited_at'] : null,
+			'output_off'           => \Ranklance\SEO\Conflict_Detector::aeo_only_active() || ! empty( $this->settings->get( 'disable_schema' ) ) || ! $this->settings->get( 'schema.enabled', true ),
 		);
 	}
 

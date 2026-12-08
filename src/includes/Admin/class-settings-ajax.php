@@ -159,7 +159,6 @@ class Settings_Ajax {
 			'meta_templates' => $this->save_meta_templates(),
 			'integrations' => $this->save_integrations(),
 			'agents'       => $this->save_agents(),
-			'notifications' => $this->save_notifications(),
 			'crawler'      => $this->save_crawler(),
 			'schema'       => $this->save_schema(),
 			'local_business' => $this->save_local_business(),
@@ -177,6 +176,8 @@ class Settings_Ajax {
 				array( 'message' => __( 'Unknown settings tab.', 'ranklance' ) )
 			);
 		}
+
+		Dashboard_Data::flush_cache();
 
 		wp_send_json_success(
 			array( 'message' => __( 'Settings saved.', 'ranklance' ) )
@@ -469,20 +470,8 @@ class Settings_Ajax {
 		$noindex_author = wp_validate_boolean( sanitize_text_field( wp_unslash( $_POST['noindex_author'] ?? '' ) ) );
 		$this->settings->set( 'general.noindex_author', $noindex_author );
 
-		$knowledge_type = sanitize_text_field( wp_unslash( $_POST['knowledge_type'] ?? 'organization' ) );
-		if ( ! in_array( $knowledge_type, array( 'organization', 'person' ), true ) ) {
-			$knowledge_type = 'organization';
-		}
-		$this->settings->set( 'general.knowledge_type', $knowledge_type );
-
-		$this->settings->set(
-			'general.knowledge_name',
-			sanitize_text_field( wp_unslash( $_POST['knowledge_name'] ?? '' ) )
-		);
-		$this->settings->set(
-			'general.knowledge_logo',
-			sanitize_url( wp_unslash( $_POST['knowledge_logo'] ?? '' ) )
-		);
+		// Knowledge Graph (type, name, logo) moved to the Schema tab (schema.org_*),
+		// the keys the schema output actually reads.
 		// general.post_types removed — nothing reads this key; crawler uses crawler.post_types.
 		// phpcs:enable WordPress.Security.NonceVerification.Missing.
 
@@ -613,50 +602,6 @@ class Settings_Ajax {
 	}
 
 	/**
-	 * Sanitises and persists Notifications tab settings.
-	 *
-	 * Controls digest frequency, recipient emails, and individual
-	 * notification channel toggles.
-	 *
-	 * @since 1.0.0
-	 *
-	 * @return bool True after settings are written.
-	 */
-	private function save_notifications(): bool {
-		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce verified in handle_save_settings().
-		$frequency = sanitize_text_field( wp_unslash( $_POST['digest_frequency'] ?? 'daily' ) );
-		$allowed   = array( 'instant', 'daily', 'weekly', 'never' );
-		if ( ! in_array( $frequency, $allowed, true ) ) {
-			$frequency = 'daily';
-		}
-		$this->settings->set( 'notifications.digest_frequency', $frequency );
-
-		$this->settings->set(
-			'notifications.email_recipients',
-			sanitize_text_field( wp_unslash( $_POST['email_recipients'] ?? '' ) )
-		);
-
-		// harness-ignore: wp-input-sanitization.
-		$queue_updates = wp_validate_boolean( sanitize_text_field( wp_unslash( $_POST['queue_updates'] ?? '' ) ) );
-		$this->settings->set( 'notifications.queue_updates', $queue_updates );
-
-		// harness-ignore: wp-input-sanitization.
-		$agent_failures = wp_validate_boolean( sanitize_text_field( wp_unslash( $_POST['agent_failures'] ?? '' ) ) );
-		$this->settings->set( 'notifications.agent_failures', $agent_failures );
-
-		// harness-ignore: wp-input-sanitization.
-		$cwv_regressions = wp_validate_boolean( sanitize_text_field( wp_unslash( $_POST['cwv_regressions'] ?? '' ) ) );
-		$this->settings->set( 'notifications.cwv_regressions', $cwv_regressions );
-
-		// harness-ignore: wp-input-sanitization.
-		$aeo_drops = wp_validate_boolean( sanitize_text_field( wp_unslash( $_POST['aeo_drops'] ?? '' ) ) );
-		$this->settings->set( 'notifications.aeo_drops', $aeo_drops );
-		// phpcs:enable WordPress.Security.NonceVerification.Missing.
-
-		return true;
-	}
-
-	/**
 	 * Sanitises and persists Crawler tab settings.
 	 *
 	 * Includes hosting profile, rate limiting, post type selection,
@@ -712,18 +657,25 @@ class Settings_Ajax {
 	 */
 	private function save_schema(): bool {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce verified in handle_save_settings().
+		// Validate before sanitize_url(), which would turn a bare word into "http://word".
+		$org_logo = trim( sanitize_text_field( wp_unslash( $_POST['org_logo'] ?? '' ) ) );
+		// An invalid logo is skipped (stored value kept) so it never blocks the rest of the tab.
+		$logo_ok = '' === $org_logo || \Ranklance\SEO\Schema_Output::is_valid_image_url( $org_logo );
+
 		// harness-ignore: wp-input-sanitization.
 		$enabled = wp_validate_boolean( sanitize_text_field( wp_unslash( $_POST['schema_enabled'] ?? '' ) ) );
 		$this->settings->set( 'schema.enabled', $enabled );
+
+		$org_type = sanitize_key( wp_unslash( $_POST['org_type'] ?? 'organization' ) );
+		$this->settings->set( 'schema.org_type', 'person' === $org_type ? 'person' : 'organization' );
 
 		$this->settings->set(
 			'schema.org_name',
 			sanitize_text_field( wp_unslash( $_POST['org_name'] ?? '' ) )
 		);
-		$this->settings->set(
-			'schema.org_logo',
-			sanitize_url( wp_unslash( $_POST['org_logo'] ?? '' ) )
-		);
+		if ( $logo_ok ) {
+			$this->settings->set( 'schema.org_logo', sanitize_url( $org_logo ) );
+		}
 		$this->settings->set(
 			'schema.org_url',
 			sanitize_url( wp_unslash( $_POST['org_url'] ?? '' ) )
@@ -732,27 +684,29 @@ class Settings_Ajax {
 			'schema.org_socials',
 			$this->textarea_to_array( sanitize_textarea_field( wp_unslash( $_POST['org_socials'] ?? '' ) ) )
 		);
-		$this->settings->set(
-			'schema.default_type',
-			sanitize_text_field( wp_unslash( $_POST['default_type'] ?? '' ) )
-		);
+		$default_type = sanitize_text_field( wp_unslash( $_POST['default_type'] ?? 'BlogPosting' ) );
+		$this->settings->set( 'schema.default_type', in_array( $default_type, array( 'BlogPosting', 'Article', '' ), true ) ? $default_type : 'BlogPosting' );
 
+		// Field names must match the form: schema_breadcrumbs / schema_searchaction.
 		// harness-ignore: wp-input-sanitization.
-		$breadcrumbs = wp_validate_boolean( sanitize_text_field( wp_unslash( $_POST['breadcrumbs'] ?? '' ) ) );
+		$breadcrumbs = wp_validate_boolean( sanitize_text_field( wp_unslash( $_POST['schema_breadcrumbs'] ?? '' ) ) );
 		$this->settings->set( 'schema.breadcrumbs', $breadcrumbs );
 
 		// harness-ignore: wp-input-sanitization.
-		$searchaction = wp_validate_boolean( sanitize_text_field( wp_unslash( $_POST['searchaction'] ?? '' ) ) );
+		$searchaction = wp_validate_boolean( sanitize_text_field( wp_unslash( $_POST['schema_searchaction'] ?? '' ) ) );
 		$this->settings->set( 'schema.searchaction', $searchaction );
-
-		// harness-ignore: wp-input-sanitization.
-		$validate_on_save = wp_validate_boolean( sanitize_text_field( wp_unslash( $_POST['validate_on_save'] ?? '' ) ) );
-		$this->settings->set( 'schema.validate_on_save', $validate_on_save );
 		// phpcs:enable WordPress.Security.NonceVerification.Missing.
 
 		// Organization/schema inputs affect every page's @graph, so flush the
 		// pre-cached JSON-LD across the whole site.
 		\Ranklance\SEO\Schema_Output::flush_cache();
+
+		if ( ! $logo_ok ) {
+			Dashboard_Data::flush_cache();
+			wp_send_json_error(
+				array( 'message' => __( 'Your other Schema settings were saved, but the Logo URL was not: enter a full image address, like https://example.com/logo.png.', 'ranklance' ) )
+			);
+		}
 
 		return true;
 	}
@@ -805,7 +759,7 @@ class Settings_Ajax {
 	private function save_sitemap(): bool {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce verified in handle_save_settings().
 		// harness-ignore: wp-input-sanitization.
-		$enabled = wp_validate_boolean( sanitize_text_field( wp_unslash( $_POST['sitemap_enabled'] ?? '1' ) ) );
+		$enabled = wp_validate_boolean( sanitize_text_field( wp_unslash( $_POST['sitemap_enabled'] ?? '' ) ) ); // Unticked checkboxes are not submitted.
 		$this->settings->set( 'sitemap.enabled', $enabled );
 
 		$included = array();

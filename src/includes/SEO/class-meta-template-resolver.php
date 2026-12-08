@@ -77,6 +77,36 @@ class Meta_Template_Resolver {
 	}
 
 	/**
+	 * Data the editor needs to preview this post type's templates live.
+	 *
+	 * Returns the raw title/description templates plus every token except
+	 * %title% and %excerpt%, resolved for the post being edited; the editor
+	 * fills those two from what the author is typing (meta-template.js).
+	 *
+	 * @since 2.1.1
+	 *
+	 * @param \WP_Post|null $post      Post being edited (null on a blank screen).
+	 * @param string        $post_type Post type slug.
+	 * @return array{templates: array{title: string, description: string}, tokens: array<string, string>}
+	 */
+	public static function editor_data( ?\WP_Post $post, string $post_type ): array {
+		return array(
+			'templates' => array(
+				'title'       => self::get_template( $post_type, 'title' ),
+				'description' => self::get_template( $post_type, 'description' ),
+			),
+			'tokens'    => array(
+				'sitename'    => get_bloginfo( 'name' ),
+				'tagline'     => get_bloginfo( 'description' ),
+				'sep'         => self::get_separator(),
+				'category'    => null !== $post ? self::primary_category( $post ) : '',
+				'author'      => null !== $post ? (string) get_the_author_meta( 'display_name', (int) $post->post_author ) : '',
+				'currentyear' => gmdate( 'Y' ),
+			),
+		);
+	}
+
+	/**
 	 * Reads a stored template string for a post type + field.
 	 *
 	 * @since 1.6.0

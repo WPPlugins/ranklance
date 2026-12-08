@@ -14,7 +14,7 @@
 .ranklance-char-count {
 	display: block;
 	font-size: 12px;
-	margin-top: -8px;
+	margin-top: 0; /* A negative margin overlapped the field's help text. */
 	margin-bottom: 8px;
 	line-height: 1.4;
 }

@@ -242,6 +242,113 @@ class Lifecycle {
 			self::sweep_legacy_action_scheduler();
 			update_option( 'ranklance_as_ranktiv_swept', 1, false );
 		}
+
+		// One-time fix: Knowledge Graph identity lived under three key sets (2.1.1).
+		if ( ! get_option( 'ranklance_knowledge_graph_merged' ) ) {
+			self::merge_knowledge_graph_keys();
+			update_option( 'ranklance_knowledge_graph_merged', 1, false );
+		}
+
+		// One-time fix: Schema tab values that form/save mismatches forced (2.1.1).
+		if ( ! get_option( 'ranklance_schema_tab_keys_reset' ) ) {
+			self::reset_forced_schema_tab_keys();
+			update_option( 'ranklance_schema_tab_keys_reset', 1, false );
+		}
+
+		// One-time fix: audit rows for posts unpublished or deleted since they
+		// were audited showed as "not re-checked" forever (2.1.0).
+		if ( ! get_option( 'ranklance_page_scores_pruned' ) ) {
+			\Ranklance\Crawler\Crawler::prune_unpublished_scores();
+			update_option( 'ranklance_page_scores_pruned', 1, false );
+		}
+	}
+
+	/**
+	 * Clears Schema tab values that were never the site owner's choice.
+	 *
+	 * Before 2.1.1 the save handler read "breadcrumbs"/"searchaction"/
+	 * "validate_on_save" while the form sent "schema_*", so every save
+	 * stored them as false; and "Default Post Schema" marked two options
+	 * selected, so browsers submitted "" (None). Nothing read these keys
+	 * then, but the output now does, so the forced values are removed and
+	 * the defaults (breadcrumbs and search box on, BlogPosting) apply,
+	 * matching what the site has always output.
+	 *
+	 * @since 2.1.1
+	 *
+	 * @return void
+	 */
+	private static function reset_forced_schema_tab_keys(): void {
+		$settings = get_option( Settings::OPTION_KEY, array() );
+		if ( ! is_array( $settings ) || ! isset( $settings['schema'] ) || ! is_array( $settings['schema'] ) ) {
+			return;
+		}
+
+		foreach ( array( 'breadcrumbs', 'searchaction', 'validate_on_save', 'default_type' ) as $key ) {
+			unset( $settings['schema'][ $key ] );
+		}
+
+		update_option( Settings::OPTION_KEY, $settings, true );
+		\Ranklance\SEO\Schema_Output::flush_cache();
+	}
+
+	/**
+	 * Folds the old Knowledge Graph keys into schema.org_*.
+	 *
+	 * The General tab saved general.knowledge_* and onboarding saved
+	 * general.brand_* / general.entity_type, but the schema output only ever
+	 * read schema.org_*. Copies each old value into its schema.org_* key
+	 * when that key is empty (General tab first, then onboarding; a logo
+	 * only if it is a valid image URL), removes the old keys, and flushes
+	 * the schema cache.
+	 *
+	 * @since 2.1.1
+	 *
+	 * @return void
+	 */
+	private static function merge_knowledge_graph_keys(): void {
+		$settings = get_option( Settings::OPTION_KEY, array() );
+		if ( ! is_array( $settings ) ) {
+			return;
+		}
+
+		$general = isset( $settings['general'] ) && is_array( $settings['general'] ) ? $settings['general'] : array();
+		$schema  = isset( $settings['schema'] ) && is_array( $settings['schema'] ) ? $settings['schema'] : array();
+
+		if ( empty( $schema['org_type'] ) ) {
+			$type = (string) ( $general['knowledge_type'] ?? $general['entity_type'] ?? '' );
+			if ( in_array( $type, array( 'organization', 'person' ), true ) ) {
+				$schema['org_type'] = $type;
+			}
+		}
+
+		if ( '' === (string) ( $schema['org_name'] ?? '' ) ) {
+			foreach ( array( 'knowledge_name', 'brand_name' ) as $key ) {
+				if ( '' !== (string) ( $general[ $key ] ?? '' ) ) {
+					$schema['org_name'] = (string) $general[ $key ];
+					break;
+				}
+			}
+		}
+
+		if ( '' === (string) ( $schema['org_logo'] ?? '' ) ) {
+			foreach ( array( 'knowledge_logo', 'brand_logo' ) as $key ) {
+				if ( \Ranklance\SEO\Schema_Output::is_valid_image_url( (string) ( $general[ $key ] ?? '' ) ) ) {
+					$schema['org_logo'] = (string) $general[ $key ];
+					break;
+				}
+			}
+		}
+
+		foreach ( array( 'knowledge_type', 'knowledge_name', 'knowledge_logo', 'brand_name', 'brand_logo', 'entity_type' ) as $key ) {
+			unset( $general[ $key ] );
+		}
+
+		$settings['general'] = $general;
+		$settings['schema']  = $schema;
+		update_option( Settings::OPTION_KEY, $settings, true );
+
+		\Ranklance\SEO\Schema_Output::flush_cache();
 	}
 
 	/**
@@ -617,6 +724,7 @@ class Lifecycle {
 			content_score TINYINT UNSIGNED DEFAULT NULL,
 			schema_coverage TINYINT UNSIGNED DEFAULT NULL,
 			schema_types VARCHAR(255) DEFAULT NULL,
+			ranklance_schema TINYINT(1) DEFAULT NULL,
 			entity_count SMALLINT UNSIGNED DEFAULT NULL,
 			internal_links_in SMALLINT UNSIGNED DEFAULT NULL,
 			internal_links_out SMALLINT UNSIGNED DEFAULT NULL,
@@ -827,6 +935,8 @@ class Lifecycle {
 			last_referrer VARCHAR(255) DEFAULT NULL,
 			last_user_agent VARCHAR(255) DEFAULT NULL,
 			status ENUM('open','ignored') NOT NULL DEFAULT 'open',
+			is_bot TINYINT(1) NOT NULL DEFAULT 1,
+			internal_ref TINYINT(1) NOT NULL DEFAULT 0,
 			first_seen DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			last_seen DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			PRIMARY KEY  (id),

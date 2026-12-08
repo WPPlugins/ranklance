@@ -14,12 +14,12 @@
 	'use strict';
 
 	var currentStep = 1;
-	var totalSteps  = 4;
+	var totalSteps  = 3;
 
 	/**
 	 * Shows the specified step and updates progress.
 	 *
-	 * @param {number} step Step number (1-4).
+	 * @param {number} step Step number (1-3).
 	 */
 	function showStep( step ) {
 		currentStep = step;
@@ -70,9 +70,6 @@
 			$( 'input[name="agents[]"]:checked' ).each( function() {
 				data.agents.push( $( this ).val() );
 			} );
-		} else if ( 4 === currentStep ) {
-			data.digest_frequency = $( '#ranklance-onboard-digest' ).val();
-			data.email            = $( '#ranklance-onboard-email' ).val();
 		}
 
 		return data;

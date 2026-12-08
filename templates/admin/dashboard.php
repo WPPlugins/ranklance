@@ -189,7 +189,16 @@ $has_audit_data = ( $health['total_pages'] > 0 );
 		<?php // Schema Coverage. ?>
 		<div class="ranklance-card ranklance-summary-card">
 			<h3><?php esc_html_e( 'Schema Coverage', 'ranklance' ); ?></h3>
-			<?php if ( $has_audit_data ) : ?>
+			<?php
+			$ranklance_schema_verified = absint( $schema['pages_with_schema'] ) + absint( $schema['pages_other_schema'] ) + absint( $schema['pages_without_schema'] );
+			?>
+			<?php if ( ! empty( $schema['output_off'] ) ) : ?>
+				<div class="ranklance-stat ranklance-stat-empty">&mdash;</div>
+				<p class="ranklance-stat-detail"><?php esc_html_e( 'Ranklance schema output is off (AEO-only mode or disabled in settings).', 'ranklance' ); ?></p>
+			<?php elseif ( $has_audit_data && 0 === $ranklance_schema_verified ) : ?>
+				<div class="ranklance-stat ranklance-stat-empty">&mdash;</div>
+				<p class="ranklance-stat-detail"><?php esc_html_e( 'Re-run the audit to verify schema on your live pages.', 'ranklance' ); ?></p>
+			<?php elseif ( $has_audit_data ) : ?>
 				<?php
 					$donut_size     = 120;
 					$donut_stroke   = 10;
@@ -206,13 +215,47 @@ $has_audit_data = ( $health['total_pages'] > 0 );
 				<p class="ranklance-stat-detail">
 					<?php
 					printf(
-						/* translators: 1: pages with schema, 2: pages without schema */
-						esc_html__( '%1$d with schema, %2$d without', 'ranklance' ),
+						/* translators: 1: pages with Ranklance schema, 2: audited pages */
+						esc_html__( 'Verified on %1$d of %2$d live pages', 'ranklance' ),
 						absint( $schema['pages_with_schema'] ),
-						absint( $schema['pages_without_schema'] )
+						absint( $ranklance_schema_verified )
 					);
 					?>
 				</p>
+				<?php if ( absint( $schema['pages_other_schema'] ) > 0 || absint( $schema['pages_without_schema'] ) > 0 ) : ?>
+					<p class="ranklance-stat-detail">
+						<?php
+						printf(
+							/* translators: 1: pages with schema only from another plugin or theme, 2: pages with no schema */
+							esc_html__( '%1$d only from another plugin, %2$d with none', 'ranklance' ),
+							absint( $schema['pages_other_schema'] ),
+							absint( $schema['pages_without_schema'] )
+						);
+						?>
+					</p>
+				<?php endif; ?>
+				<?php if ( absint( $schema['pages_unverified'] ) > 0 ) : ?>
+					<p class="ranklance-stat-detail">
+						<?php
+						printf(
+							/* translators: %d: pages audited before schema verification existed */
+							esc_html( _n( '%d page not re-checked yet. Re-run the audit.', '%d pages not re-checked yet. Re-run the audit.', absint( $schema['pages_unverified'] ), 'ranklance' ) ),
+							absint( $schema['pages_unverified'] )
+						);
+						?>
+					</p>
+				<?php endif; ?>
+				<?php if ( ! empty( $schema['last_audited_at'] ) ) : ?>
+					<p class="ranklance-stat-detail">
+						<?php
+						printf(
+							/* translators: %s: human-readable time since the last audit, e.g. "3 days" */
+							esc_html__( 'Checked %s ago', 'ranklance' ),
+							esc_html( human_time_diff( (int) strtotime( $schema['last_audited_at'] . ' UTC' ) ) )
+						);
+						?>
+					</p>
+				<?php endif; ?>
 			<?php else : ?>
 				<div class="ranklance-stat ranklance-stat-empty">&mdash;</div>
 				<p class="ranklance-stat-detail"><?php esc_html_e( 'Run an audit to check schema', 'ranklance' ); ?></p>

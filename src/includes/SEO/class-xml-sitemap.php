@@ -58,6 +58,10 @@ class XML_Sitemap {
 		// Disable the WordPress core sitemap when Ranklance serves its own.
 		add_filter( 'wp_sitemaps_enabled', array( $this, 'maybe_disable_core_sitemap' ) );
 
+		// Disabling core also drops core's "Sitemap:" robots.txt line; add ours.
+		// Priority 22: after the AI-crawler block (20) and custom rules (21).
+		add_filter( 'robots_txt', array( __CLASS__, 'add_sitemap_to_robots' ), 22, 2 );
+
 		// Invalidate cache on content changes.
 		add_action( 'save_post', array( $this, 'invalidate_cache' ) );
 		add_action( 'delete_post', array( $this, 'invalidate_cache' ) );
@@ -92,16 +96,67 @@ class XML_Sitemap {
 	 * @return bool
 	 */
 	public function maybe_disable_core_sitemap( bool $enabled ): bool {
+		return self::is_served() ? false : $enabled;
+	}
+
+	/**
+	 * Whether Ranklance is serving /sitemap.xml (and core's sitemap is off).
+	 *
+	 * False in AEO-only coexistence mode (the other SEO plugin owns sitemaps)
+	 * or when the sitemap is switched off in settings.
+	 *
+	 * @since 2.1.1
+	 *
+	 * @return bool True when Ranklance's sitemap is active.
+	 */
+	public static function is_served(): bool {
 		if ( Conflict_Detector::aeo_only_active() ) {
-			return $enabled;
+			return false;
 		}
 
-		$settings = $this->get_sitemap_settings();
-		if ( isset( $settings['enabled'] ) && ! $settings['enabled'] ) {
-			return $enabled;
+		$all      = get_option( 'ranklance_settings', array() );
+		$settings = ( is_array( $all ) && isset( $all['sitemap'] ) && is_array( $all['sitemap'] ) ) ? $all['sitemap'] : array();
+
+		return ! ( isset( $settings['enabled'] ) && ! $settings['enabled'] );
+	}
+
+	/**
+	 * Absolute URL of Ranklance's sitemap index.
+	 *
+	 * @since 2.1.1
+	 *
+	 * @return string Sitemap URL.
+	 */
+	public static function url(): string {
+		return home_url( '/sitemap.xml' );
+	}
+
+	/**
+	 * Appends "Sitemap: <site>/sitemap.xml" to the virtual robots.txt.
+	 *
+	 * Only when the site is public, Ranklance serves the sitemap, and the
+	 * line is not already present (e.g. the owner added it as a custom rule).
+	 * WordPress skips this filter entirely when a physical robots.txt exists;
+	 * the Robots settings screen warns about that case.
+	 *
+	 * @since 2.1.1
+	 *
+	 * @param string $output Robots.txt content generated so far.
+	 * @param mixed  $public Whether the site is search-engine visible.
+	 * @return string Robots.txt content with the sitemap line.
+	 */
+	public static function add_sitemap_to_robots( string $output, $public ): string {
+		if ( ! $public || ! self::is_served() ) {
+			return $output;
 		}
 
-		return false;
+		$line = 'Sitemap: ' . self::url();
+
+		if ( false !== stripos( $output, $line ) ) {
+			return $output;
+		}
+
+		return rtrim( $output ) . "\n\n" . $line . "\n";
 	}
 
 	/**
