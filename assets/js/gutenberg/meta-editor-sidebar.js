@@ -25,6 +25,8 @@
 	var useSelect = wp.data.useSelect;
 	var useDispatch = wp.data.useDispatch;
 	var useState = wp.element.useState;
+	var useEffect = wp.element.useEffect;
+	var useRef = wp.element.useRef;
 	var createElement = wp.element.createElement;
 	var __ = wp.i18n.__;
 
@@ -124,70 +126,16 @@
 	}
 
 	/**
-	 * Fires the On-Page Advisor agent for the current post via AJAX and
-	 * returns the button back to its idle state when the request completes.
-	 *
-	 * Uses the same `ranklance_run_agent` endpoint as the Agents-tab "Run Now"
-	 * button, passing `post_id` so the agent scans only this post (2.U.1).
-	 *
-	 * @param {Function} setStatus Setter from useState — tracks button label.
-	 */
-	function triggerFix( setStatus ) {
-		if ( ! config.ajaxUrl || ! config.nonce ) {
-			return;
-		}
-		setStatus( 'queuing' );
-		wp.ajax.post( 'ranklance_run_agent', {
-			nonce:   config.nonce,
-			agent:   'onpage_advisor',
-			post_id: config.postId
-		} ).then( function() {
-			setStatus( 'queued' );
-			// Reset label after 4 s so the button is usable again.
-			setTimeout( function() { setStatus( 'idle' ); }, 4000 );
-		} ).fail( function() {
-			setStatus( 'error' );
-			setTimeout( function() { setStatus( 'idle' ); }, 4000 );
-		} );
-	}
-
-	/**
-	 * Renders a single AEO dimension bar with score / max. A "Fix this" button
-	 * appears only when the current build can apply fixes; the free edition
-	 * shows the score alone.
+	 * Renders a single AEO dimension bar with score / max.
 	 */
 	function AeoDimension( props ) {
 		var dim = props.dimension;
 		var pct = dim.max > 0 ? Math.round( ( dim.score / dim.max ) * 100 ) : 0;
 
-		var fixStatusState = useState( 'idle' );
-		var fixStatus = fixStatusState[0];
-		var setFixStatus = fixStatusState[1];
-
-		var fixButtonLabel = {
-			idle:    i18n.fixThis,
-			queuing: i18n.fixQueuing || 'Queuing…',
-			queued:  i18n.fixQueued  || '✓ Queued',
-			error:   i18n.fixError   || 'Error — retry?'
-		}[ fixStatus ] || i18n.fixThis;
-
-		// The free edition ships no AI-applied fixes, so on the Free tier no
-		// "Fix this" affordance or Pro upsell is rendered — only the score shows.
-		var fixButton = null;
-		if ( config.canFix ) {
-			fixButton = createElement( Button, {
-				variant:  'link',
-				size:     'small',
-				disabled: 'queuing' === fixStatus || 'queued' === fixStatus,
-				onClick:  function() { triggerFix( setFixStatus ); }
-			}, fixButtonLabel );
-		}
-
 		return createElement( 'div', { className: 'ranklance-aeo-dimension' },
 			createElement( 'div', { className: 'ranklance-aeo-dimension-head' },
 				createElement( 'span', { className: 'ranklance-aeo-dimension-label' }, dim.label ),
-				createElement( 'span', { className: 'ranklance-aeo-dimension-score' }, dim.score + ' / ' + dim.max ),
-				fixButton
+				createElement( 'span', { className: 'ranklance-aeo-dimension-score' }, dim.score + ' / ' + dim.max )
 			),
 			createElement( 'div', { className: 'ranklance-aeo-bar' },
 				createElement( 'div', {
@@ -199,14 +147,91 @@
 	}
 
 	/**
+	 * After a save rescored the post (its saved AEO breakdown changed),
+	 * fetches the new snapshot so the panel shows it without a reload.
+	 *
+	 * @param {Function} setAeo Setter for the panel's AEO snapshot.
+	 */
+	function useAeoRefreshOnSave( setAeo ) {
+		var savedBreakdown = useSelect( function( select ) {
+			var meta = select( 'core/editor' ).getCurrentPostAttribute( 'meta' ) || {};
+			return meta._ranklance_aeo_breakdown || '';
+		}, [] );
+		var last = useRef( savedBreakdown );
+
+		useEffect( function() {
+			if ( savedBreakdown === last.current ) {
+				return;
+			}
+			last.current = savedBreakdown;
+
+			wp.ajax.post( 'ranklance_aeo_snapshot', {
+				nonce:   config.nonce,
+				post_id: config.postId
+			} ).then( function( data ) {
+				if ( data && data.aeo ) {
+					setAeo( data.aeo );
+				}
+			} );
+		}, [ savedBreakdown ] );
+	}
+
+	/**
 	 * AEO score breakdown section: total badge, optional previous-score
 	 * comparison, an explanatory note for thin content, and 8 dimension bars.
+	 * With no saved score, offers "Calculate now".
 	 */
 	function AeoBreakdown() {
-		var aeo = config.aeo;
+		var aeoState = useState( config.aeo );
+		var aeo = aeoState[0];
+		var setAeo = aeoState[1];
 
-		if ( ! aeo || ! aeo.available ) {
+		var calcState = useState( 'idle' );
+		var calcStatus = calcState[0];
+		var setCalcStatus = calcState[1];
+
+		useAeoRefreshOnSave( setAeo );
+
+		if ( ! aeo ) {
 			return null;
+		}
+
+		// No score saved yet: explain why and offer to calculate it now.
+		if ( ! aeo.available ) {
+			if ( ! aeo.scorable ) {
+				return null;
+			}
+
+			return createElement( 'div', { className: 'ranklance-aeo-section ranklance-aeo-empty' },
+				createElement( 'div', { className: 'ranklance-aeo-header' },
+					createElement( 'strong', null, i18n.aeoTitle )
+				),
+				createElement( 'p', { className: 'ranklance-aeo-note' },
+					'error' === calcStatus ? i18n.aeoCalcError : i18n.aeoNone
+				),
+				createElement( Button, {
+					variant:  'secondary',
+					isBusy:   'calculating' === calcStatus,
+					disabled: 'calculating' === calcStatus,
+					onClick:  function() {
+						setCalcStatus( 'calculating' );
+						// wp.ajax.post resolves with the JSON `data` of a success response.
+						wp.ajax.post( 'ranklance_aeo_calculate', {
+							nonce:   config.nonce,
+							post_id: config.postId
+						} ).then( function( data ) {
+							if ( data && data.aeo ) {
+								setAeo( data.aeo );
+								setCalcStatus( 'idle' );
+							} else {
+								setCalcStatus( 'error' );
+							}
+						} ).fail( function() {
+							setCalcStatus( 'error' );
+						} );
+					}
+				}, 'calculating' === calcStatus ? i18n.aeoCalculating : i18n.aeoCalculate )
+			);
 		}
 
 		var children = [];
@@ -268,6 +293,7 @@
 		var ogTitle = meta[ config.ogTitleKey ] || '';
 		var ogDesc = meta[ config.ogDescKey ] || '';
 		var ogImage = meta[ config.ogImageKey ] || '';
+		var focusKeyword = meta[ config.focusKeywordKey ] || '';
 
 		var viewModeState = useState( 'desktop' );
 		var viewMode = viewModeState[0];
@@ -328,6 +354,15 @@
 				length: displayDesc.length,
 				amberFrom: config.descAmberLength,
 				maxLength: config.descMaxLength
+			} ),
+			createElement( TextControl, {
+				key: 'focus',
+				label: i18n.focusLabel,
+				help: i18n.focusHelp,
+				value: focusKeyword,
+				onChange: function( value ) {
+					updateMeta( config.focusKeywordKey, value );
+				}
 			} ),
 			createElement( 'div', { className: 'ranklance-serp-section', key: 'serp' },
 				createElement( 'div', { className: 'ranklance-serp-header' },

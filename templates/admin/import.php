@@ -48,7 +48,13 @@ defined( 'ABSPATH' ) || exit;
 			<button type="button" id="ranklance-import-btn" class="button button-primary" disabled>
 				<?php esc_html_e( 'Start Import', 'ranklance' ); ?>
 			</button>
-			<button type="button" id="ranklance-undo-btn" class="button hidden">
+			<?php
+			// Keep Undo available after a reload: show it when a finished import can still be rolled back.
+			$ranklance_import_progress = \Ranklance\Import\Importer::get_progress();
+			$ranklance_can_undo        = '' !== get_option( 'ranklance_import_rollback_source', '' )
+				&& ( null === $ranklance_import_progress || 'running' !== $ranklance_import_progress['status'] );
+			?>
+			<button type="button" id="ranklance-undo-btn" class="button<?php echo $ranklance_can_undo ? '' : ' hidden'; ?>">
 				<?php esc_html_e( 'Undo Import', 'ranklance' ); ?>
 			</button>
 		</p>

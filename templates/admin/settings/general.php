@@ -95,6 +95,34 @@ $ranklance_post_types = get_post_types( array( 'public' => true ), 'objects' );
 				<label><input type="checkbox" name="noindex_categories" value="1" <?php checked( $settings->get( 'general.noindex_categories' ) ); ?> /> <?php esc_html_e( 'Category archives', 'ranklance' ); ?></label><br />
 				<label><input type="checkbox" name="noindex_tags" value="1" <?php checked( $settings->get( 'general.noindex_tags' ) ); ?> /> <?php esc_html_e( 'Tag archives', 'ranklance' ); ?></label><br />
 				<label><input type="checkbox" name="noindex_author" value="1" <?php checked( $settings->get( 'general.noindex_author' ) ); ?> /> <?php esc_html_e( 'Author archives', 'ranklance' ); ?></label>
+				<p class="description"><?php esc_html_e( 'Ticked archive types get "noindex, follow": search engines skip the archive page but still follow its links to your posts.', 'ranklance' ); ?></p>
+			</td>
+		</tr>
+		<tr>
+			<th scope="row"><label for="noindex_thin_terms"><?php esc_html_e( 'Near-empty archives', 'ranklance' ); ?></label></th>
+			<td>
+				<?php
+				// No max attribute: a browser range check blocks the whole tab; the server clamps the value to 50.
+				echo wp_kses(
+					sprintf(
+						/* translators: %s: number input */
+						esc_html__( 'Noindex categories and tags with fewer than %s posts', 'ranklance' ),
+						'<input type="number" id="noindex_thin_terms" name="noindex_thin_terms" min="0" step="1" class="small-text" value="' . esc_attr( (string) (int) $settings->get( 'general.noindex_thin_terms', 0 ) ) . '" />'
+					),
+					array(
+						'input' => array(
+							'type'  => array(),
+							'id'    => array(),
+							'name'  => array(),
+							'min'   => array(),
+							'step'  => array(),
+							'class' => array(),
+							'value' => array(),
+						),
+					)
+				);
+				?>
+				<p class="description"><?php esc_html_e( 'Archives with only a post or two add little for searchers. 0 turns this off; 3 is a good starting point. To keep a small category indexed, edit it and tick "Ranklance hub page".', 'ranklance' ); ?></p>
 			</td>
 		</tr>
 	</table>

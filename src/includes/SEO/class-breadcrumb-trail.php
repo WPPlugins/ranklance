@@ -61,13 +61,18 @@ class Breadcrumb_Trail {
 			'url'  => home_url( '/' ),
 		);
 
+		// A static front page IS Home: adding it again would give "Site > Home", both linking to "/".
+		if ( 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_on_front' ) === $post->ID ) {
+			return $trail;
+		}
+
 		if ( is_post_type_hierarchical( $post->post_type ) ) {
 			// Ancestor pages, top-down.
 			$ancestors = array_reverse( get_post_ancestors( $post ) );
 
 			foreach ( $ancestors as $ancestor_id ) {
 				$trail[] = array(
-					'name' => get_the_title( $ancestor_id ),
+					'name' => self::plain_text( get_the_title( $ancestor_id ) ),
 					'url'  => (string) get_permalink( $ancestor_id ),
 				);
 			}
@@ -77,7 +82,7 @@ class Breadcrumb_Trail {
 
 			if ( ! empty( $categories ) ) {
 				$trail[] = array(
-					'name' => $categories[0]->name,
+					'name' => self::plain_text( $categories[0]->name ),
 					'url'  => (string) get_category_link( $categories[0]->term_id ),
 				);
 			}
@@ -85,11 +90,28 @@ class Breadcrumb_Trail {
 
 		// Current page is the last crumb.
 		$trail[] = array(
-			'name' => get_the_title( $post ),
+			'name' => self::plain_text( get_the_title( $post ) ),
 			'url'  => (string) get_permalink( $post ),
 		);
 
 		return $trail;
+	}
+
+	/**
+	 * Decodes HTML entities in a title or term name.
+	 *
+	 * The get_the_title() filters (convert_chars, wptexturize) encode characters, and term
+	 * names are stored HTML-encoded, so "Terms & Conditions" arrives as
+	 * "Terms &#038; Conditions". JSON-LD needs plain text, and the visible trail
+	 * re-escapes with esc_html(), so both consumers want the decoded form.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param string $text Possibly entity-encoded text.
+	 * @return string Plain text.
+	 */
+	public static function plain_text( string $text ): string {
+		return html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 	}
 
 	/**

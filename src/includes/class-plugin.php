@@ -243,7 +243,7 @@ class Plugin {
 		$meta_frontend = new SEO\Meta_Frontend();
 		$meta_frontend->register_hooks();
 
-		$robots_meta = new SEO\Robots_Meta();
+		$robots_meta = new SEO\Robots_Meta( $this->settings );
 		$robots_meta->register_hooks();
 
 		$open_graph = new SEO\Open_Graph( $this->settings );

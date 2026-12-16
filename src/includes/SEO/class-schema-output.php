@@ -249,22 +249,34 @@ class Schema_Output {
 	 * contexts that should not be cached (archives, search).
 	 *
 	 * @since 2.0.0
+	 * @since 2.2.0 Includes the plugin version, so an update does not serve schema built by the old version.
 	 *
 	 * @return string Cache key, or empty string when caching does not apply.
 	 */
 	private function get_cache_key(): string {
-		$version = (int) get_option( self::CACHE_VERSION_OPTION, 1 );
-
 		if ( is_singular() ) {
 			$post_id = get_queried_object_id();
 			if ( $post_id > 0 ) {
-				return sprintf( 'ranklance_schema_%d_%d', $version, $post_id );
+				return self::cache_key( (string) $post_id );
 			}
 		} elseif ( is_front_page() ) {
-			return sprintf( 'ranklance_schema_%d_front', $version );
+			return self::cache_key( 'front' );
 		}
 
 		return '';
+	}
+
+	/**
+	 * Builds a schema cache key from the version salt, the plugin version and a page part.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param string $page Post ID, or "front" for the front page.
+	 * @return string Transient name.
+	 */
+	private static function cache_key( string $page ): string {
+		$version = (int) get_option( self::CACHE_VERSION_OPTION, 1 );
+		return sprintf( 'ranklance_schema_%d_%s_%s', $version, RANKLANCE_VERSION, $page );
 	}
 
 	/**
@@ -280,9 +292,8 @@ class Schema_Output {
 	 * @return void
 	 */
 	public function clear_post_schema_cache( int $post_id ): void {
-		$version = (int) get_option( self::CACHE_VERSION_OPTION, 1 );
-		delete_transient( sprintf( 'ranklance_schema_%d_%d', $version, $post_id ) );
-		delete_transient( sprintf( 'ranklance_schema_%d_front', $version ) );
+		delete_transient( self::cache_key( (string) $post_id ) );
+		delete_transient( self::cache_key( 'front' ) );
 	}
 
 	/**
@@ -371,7 +382,7 @@ class Schema_Output {
 
 				// Merge JSON-LD derived from Ranklance content blocks in the
 				// post (FAQ -> FAQPage, HowTo -> HowTo, Schema -> custom JSON-LD).
-				$graph = array_merge( $graph, Content_Blocks::get_block_schema( $post ) );
+				$graph = self::merge_block_schema( $graph, Content_Blocks::get_block_schema( $post ) );
 			}
 		}
 
@@ -380,6 +391,45 @@ class Schema_Output {
 		$graph = array_filter( $graph );
 
 		return array_values( $graph );
+	}
+
+	/**
+	 * Appends content-block schema nodes, letting a block node replace a node with the same @id.
+	 *
+	 * A Custom Schema block that reuses a generated @id (#organization, #website,
+	 * <url>#webpage) is the author deliberately describing that entity in more
+	 * detail, e.g. an AboutPage or an Organization with parentOrganization.
+	 * Appending it would leave two nodes with one @id and conflicting data, so
+	 * the block's node takes the generated node's place instead. Nodes without
+	 * a matching @id are appended as before; among blocks, the later one wins.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param array<int, mixed>                $graph Graph built so far (may hold nulls).
+	 * @param array<int, array<string, mixed>> $nodes Nodes from Content_Blocks::get_block_schema().
+	 * @return array<int, mixed> Merged graph.
+	 */
+	private static function merge_block_schema( array $graph, array $nodes ): array {
+		$index = array();
+		foreach ( $graph as $i => $node ) {
+			if ( is_array( $node ) && isset( $node['@id'] ) && is_string( $node['@id'] ) ) {
+				$index[ $node['@id'] ] = $i;
+			}
+		}
+
+		foreach ( $nodes as $node ) {
+			$id = isset( $node['@id'] ) && is_string( $node['@id'] ) ? $node['@id'] : '';
+			if ( '' !== $id && isset( $index[ $id ] ) ) {
+				$graph[ $index[ $id ] ] = $node;
+				continue;
+			}
+			$graph[] = $node;
+			if ( '' !== $id ) {
+				$index[ $id ] = array_key_last( $graph );
+			}
+		}
+
+		return $graph;
 	}
 
 	/**
@@ -592,7 +642,7 @@ class Schema_Output {
 			'@type'         => 'WebPage',
 			'@id'           => get_permalink( $post ) . '#webpage',
 			'url'           => get_permalink( $post ),
-			'name'          => get_the_title( $post ),
+			'name'          => Breadcrumb_Trail::plain_text( get_the_title( $post ) ),
 			'datePublished' => get_the_date( 'c', $post ),
 			'dateModified'  => get_the_modified_date( 'c', $post ),
 			'isPartOf'      => array(
@@ -630,7 +680,7 @@ class Schema_Output {
 		$schema = array(
 			'@type'            => $type,
 			'@id'              => get_permalink( $post ) . '#article',
-			'headline'         => get_the_title( $post ),
+			'headline'         => Breadcrumb_Trail::plain_text( get_the_title( $post ) ),
 			'datePublished'    => get_the_date( 'c', $post ),
 			'dateModified'     => get_the_modified_date( 'c', $post ),
 			'mainEntityOfPage' => array(

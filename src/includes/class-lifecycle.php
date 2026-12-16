@@ -157,6 +157,7 @@ class Lifecycle {
 			as_unschedule_all_actions( 'ranklance_import_batch' );
 			as_unschedule_all_actions( 'ranklance_check_alerts' );
 			as_unschedule_all_actions( 'ranklance_ga4_daily_sync' );
+			as_unschedule_all_actions( SEO\Readability_Scorer::BACKFILL_HOOK );
 
 			// Phase 0: Agent infrastructure scheduled actions.
 			as_unschedule_all_actions( 'ranklance_agent_run_immediate' );
@@ -169,6 +170,9 @@ class Lifecycle {
 			// Cancel batch processor jobs.
 			as_unschedule_all_actions( '', array(), \Ranklance\Shared\Batch_Processor::GROUP );
 		}
+
+		// The readability backfill falls back to WP-Cron without Action Scheduler.
+		wp_clear_scheduled_hook( SEO\Readability_Scorer::BACKFILL_HOOK );
 
 		flush_rewrite_rules();
 	}
@@ -260,6 +264,45 @@ class Lifecycle {
 		if ( ! get_option( 'ranklance_page_scores_pruned' ) ) {
 			\Ranklance\Crawler\Crawler::prune_unpublished_scores();
 			update_option( 'ranklance_page_scores_pruned', 1, false );
+		}
+
+		// One-time fix: the focus keyword lived under two keys (2.2.0).
+		if ( ! get_option( 'ranklance_focus_keyword_merged' ) ) {
+			self::merge_focus_keyword_keys();
+			update_option( 'ranklance_focus_keyword_merged', 1, false );
+		}
+	}
+
+	/**
+	 * Moves focus keywords from `_ranklance_focus_keyphrase` to `_ranklance_focus_keyword`.
+	 *
+	 * Before 2.2.0 the importers and the AEO score used the `keyphrase` key,
+	 * and the editor had no field for it. A post that already has a non-empty
+	 * `keyword` value keeps it; otherwise the `keyphrase` value moves across.
+	 * The old key is then removed. Import-undo backups (`<key>_pre_import`)
+	 * are renamed the same way so "Undo Import" still restores them.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @return void
+	 */
+	private static function merge_focus_keyword_keys(): void {
+		global $wpdb;
+
+		$old = '_ranklance_focus_keyphrase';
+		$new = \Ranklance\SEO\Meta_Editor::META_FOCUS_KEYWORD;
+
+		foreach ( array( '', '_pre_import' ) as $suffix ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-time migration.
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT post_id, meta_value FROM {$wpdb->postmeta} WHERE meta_key = %s", $old . $suffix ), ARRAY_A );
+
+			foreach ( (array) $rows as $row ) {
+				$post_id = (int) $row['post_id'];
+				if ( '' === (string) get_post_meta( $post_id, $new . $suffix, true ) && '' !== (string) $row['meta_value'] ) {
+					update_post_meta( $post_id, $new . $suffix, wp_slash( $row['meta_value'] ) );
+				}
+				delete_post_meta( $post_id, $old . $suffix );
+			}
 		}
 	}
 

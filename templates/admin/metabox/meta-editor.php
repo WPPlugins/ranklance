@@ -10,6 +10,7 @@
  *
  * @var string $ranklance_meta_title       Current custom SEO title.
  * @var string $ranklance_meta_description Current custom meta description.
+ * @var string $ranklance_focus_keyword    Current focus keyword.
  * @var string $ranklance_post_title       Current post title.
  * @var string $ranklance_site_name        Site name from bloginfo.
  */
@@ -54,6 +55,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<span id="ranklance-desc-counter" class="ranklance-char-count"></span>
 	<p class="ranklance-help-text">
 		<?php esc_html_e( 'Recommended: 120-160 characters.', 'ranklance' ); ?>
+	</p>
+
+	<label for="ranklance-focus-keyword">
+		<?php esc_html_e( 'Focus keyword', 'ranklance' ); ?>
+	</label>
+	<input
+		type="text"
+		id="ranklance-focus-keyword"
+		name="ranklance_focus_keyword"
+		value="<?php echo esc_attr( $ranklance_focus_keyword ); ?>"
+	/>
+	<p class="ranklance-help-text">
+		<?php esc_html_e( 'The main search phrase this page should rank for. Used by the AEO score.', 'ranklance' ); ?>
 	</p>
 
 	<fieldset class="ranklance-robots-fieldset">

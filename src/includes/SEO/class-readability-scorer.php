@@ -52,6 +52,36 @@ class Readability_Scorer {
 	const MIN_WORDS = 100;
 
 	/**
+	 * Action that scores existing content in the background, one batch per run.
+	 *
+	 * @since 2.2.0
+	 */
+	const BACKFILL_HOOK = 'ranklance_readability_backfill';
+
+	/**
+	 * Option holding 'done' once existing content is scored, otherwise the
+	 * time the last backfill batch was queued.
+	 *
+	 * @since 2.2.0
+	 */
+	const BACKFILL_OPTION = 'ranklance_readability_backfill';
+
+	/**
+	 * Posts scored per backfill batch. Each one renders `the_content`.
+	 *
+	 * @since 2.2.0
+	 */
+	const BACKFILL_BATCH = 20;
+
+	/**
+	 * Post statuses that are not scored: nothing a reader or writer works on.
+	 *
+	 * @since 2.2.0
+	 * @var string[]
+	 */
+	const SKIP_STATUSES = array( 'auto-draft', 'trash', 'inherit' );
+
+	/**
 	 * Per-status score contributions.
 	 *
 	 * @since 1.6.0
@@ -128,6 +158,120 @@ class Readability_Scorer {
 		add_action( 'manage_page_posts_custom_column', array( $this, 'render_score_column' ), 10, 2 );
 
 		add_action( 'init', array( $this, 'register_meta' ) );
+
+		add_action( self::BACKFILL_HOOK, array( $this, 'backfill_batch' ) );
+		add_action( 'admin_init', array( $this, 'maybe_start_backfill' ) );
+	}
+
+	/**
+	 * Queues scoring of existing content that has no score yet.
+	 *
+	 * Scores are otherwise only written on save, so posts published before
+	 * the plugin was installed would show no score until someone edits them.
+	 * Runs once; re-queues if a batch was lost (nothing ran for an hour).
+	 *
+	 * @since 2.2.0
+	 *
+	 * @return void
+	 */
+	public function maybe_start_backfill(): void {
+		$state = get_option( self::BACKFILL_OPTION, '' );
+
+		if ( 'done' === $state || ( is_numeric( $state ) && time() - (int) $state < HOUR_IN_SECONDS ) ) {
+			return;
+		}
+
+		$this->queue_backfill();
+	}
+
+	/**
+	 * Queues the next backfill batch (Action Scheduler, or WP-Cron without it).
+	 *
+	 * @since 2.2.0
+	 *
+	 * @return void
+	 */
+	private function queue_backfill(): void {
+		update_option( self::BACKFILL_OPTION, (string) time(), true );
+
+		if ( function_exists( 'as_enqueue_async_action' ) ) {
+			as_enqueue_async_action( self::BACKFILL_HOOK, array(), 'ranklance' );
+		} elseif ( ! wp_next_scheduled( self::BACKFILL_HOOK ) ) {
+			wp_schedule_single_event( time(), self::BACKFILL_HOOK );
+		}
+	}
+
+	/**
+	 * Scores one batch of posts and pages that have no score, then queues
+	 * the next batch until none are left.
+	 *
+	 * Every post handled gets a score (0 when too short or when rendering
+	 * fails), so a post is never picked up twice and the loop always ends.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @return void
+	 */
+	public function backfill_batch(): void {
+		$ids = get_posts(
+			array(
+				'post_type'        => array( 'post', 'page' ),
+				'post_status'      => array( 'publish', 'future', 'draft', 'pending', 'private' ),
+				'posts_per_page'   => self::BACKFILL_BATCH,
+				'fields'           => 'ids',
+				'orderby'          => 'ID',
+				'order'            => 'ASC',
+				'no_found_rows'    => true,
+				'meta_query'       => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- One-off background job.
+					array(
+						'key'     => self::META_SCORE,
+						'compare' => 'NOT EXISTS',
+					),
+				),
+			)
+		);
+
+		$previous = $GLOBALS['post'] ?? null;
+
+		foreach ( $ids as $post_id ) {
+			$post = get_post( (int) $post_id );
+			if ( ! $post instanceof \WP_Post ) {
+				continue;
+			}
+
+			// Content filters (shortcodes, embeds) expect the global post.
+			$GLOBALS['post'] = $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restored below.
+			try {
+				$result = $this->score_post( $post );
+			} catch ( \Throwable $e ) {
+				$result = $this->empty_breakdown();
+			}
+			$this->store( $post->ID, $result );
+		}
+		$GLOBALS['post'] = $previous; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restoring the original.
+
+		if ( count( $ids ) < self::BACKFILL_BATCH ) {
+			update_option( self::BACKFILL_OPTION, 'done', true );
+			return;
+		}
+
+		$this->queue_backfill();
+	}
+
+	/**
+	 * Saves a score and its breakdown to post meta.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param int                  $post_id Post ID.
+	 * @param array<string, mixed> $result  Result of score_post().
+	 * @return void
+	 */
+	private function store( int $post_id, array $result ): void {
+		update_post_meta( $post_id, self::META_SCORE, (int) $result['overall'] );
+		// update_post_meta() unslashes its value: without wp_slash(), the
+		// backslashes of \uXXXX escapes (non-English check text) are stripped.
+		update_post_meta( $post_id, self::META_BREAKDOWN, wp_slash( (string) wp_json_encode( $result ) ) );
 	}
 
 	/**
@@ -171,9 +315,11 @@ class Readability_Scorer {
 	/**
 	 * Computes and stores the readability score on save.
 	 *
-	 * Skips autosaves/revisions and non-published post/page content.
+	 * Skips autosaves and revisions. Drafts are scored too, so the post list
+	 * shows a score while the post is being written.
 	 *
 	 * @since 1.6.0
+	 * @since 2.2.0 Scores drafts, pending and scheduled posts too.
 	 *
 	 * @param int      $post_id Post ID.
 	 * @param \WP_Post $post    Post object.
@@ -184,7 +330,7 @@ class Readability_Scorer {
 			return;
 		}
 
-		if ( 'publish' !== $post->post_status ) {
+		if ( in_array( $post->post_status, self::SKIP_STATUSES, true ) ) {
 			return;
 		}
 
@@ -192,10 +338,7 @@ class Readability_Scorer {
 			return;
 		}
 
-		$result = $this->score_post( $post );
-
-		update_post_meta( $post_id, self::META_SCORE, $result['overall'] );
-		update_post_meta( $post_id, self::META_BREAKDOWN, wp_json_encode( $result ) );
+		$this->store( $post_id, $this->score_post( $post ) );
 	}
 
 	/**
@@ -208,7 +351,7 @@ class Readability_Scorer {
 	 */
 	public function score_post( \WP_Post $post ): array {
 		$html = apply_filters( 'the_content', $post->post_content ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Applying a core filter.
-		$text = trim( (string) wp_strip_all_tags( $html ) );
+		$text = Text_Statistics::html_to_text( (string) $html );
 
 		if ( str_word_count( $text ) < self::MIN_WORDS ) {
 			return array(
@@ -393,7 +536,8 @@ class Readability_Scorer {
 		$with  = 0;
 
 		foreach ( $sentences as $sentence ) {
-			$lower = ' ' . strtolower( $sentence ) . ' ';
+			// Compare word by word so "However," and "For example," match.
+			$lower = ' ' . strtolower( implode( ' ', Text_Statistics::words( $sentence ) ) ) . ' ';
 			foreach ( self::TRANSITIONS as $word ) {
 				if ( false !== strpos( $lower, ' ' . $word . ' ' ) ) {
 					++$with;
@@ -427,7 +571,7 @@ class Readability_Scorer {
 
 		if ( preg_match_all( '/<p\b[^>]*>(.*?)<\/p>/is', $html, $matches ) ) {
 			foreach ( $matches[1] as $para ) {
-				$words = str_word_count( (string) wp_strip_all_tags( $para ) );
+				$words = str_word_count( Text_Statistics::html_to_text( (string) $para ) );
 				if ( $words > 0 ) {
 					$paragraphs[] = $words;
 				}
@@ -464,7 +608,7 @@ class Readability_Scorer {
 
 		if ( is_array( $sections ) ) {
 			foreach ( $sections as $section ) {
-				$words = str_word_count( (string) wp_strip_all_tags( $section ) );
+				$words = str_word_count( Text_Statistics::html_to_text( (string) $section ) );
 				$max   = max( $max, $words );
 			}
 		} else {

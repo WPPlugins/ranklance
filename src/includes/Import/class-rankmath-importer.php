@@ -57,15 +57,15 @@ class RankMath_Importer extends Importer {
 	 */
 	protected function get_meta_map(): array {
 		return array(
-			'_ranklance_title'           => 'rank_math_title',
-			'_ranklance_description'     => 'rank_math_description',
-			'_ranklance_canonical'       => 'rank_math_canonical_url',
-			'_ranklance_noindex'         => 'rank_math_robots',
-			'_ranklance_nofollow'        => 'rank_math_robots',
-			'_ranklance_og_title'        => 'rank_math_facebook_title',
-			'_ranklance_og_description'  => 'rank_math_facebook_description',
-			'_ranklance_og_image'        => 'rank_math_facebook_image',
-			'_ranklance_focus_keyphrase' => 'rank_math_focus_keyword',
+			'_ranklance_title'          => 'rank_math_title',
+			'_ranklance_description'    => 'rank_math_description',
+			'_ranklance_canonical'      => 'rank_math_canonical_url',
+			'_ranklance_noindex'        => 'rank_math_robots',
+			'_ranklance_nofollow'       => 'rank_math_robots',
+			'_ranklance_og_title'       => 'rank_math_facebook_title',
+			'_ranklance_og_description' => 'rank_math_facebook_description',
+			'_ranklance_og_image'       => 'rank_math_facebook_image',
+			'_ranklance_focus_keyword'  => 'rank_math_focus_keyword',
 		);
 	}
 
@@ -103,6 +103,11 @@ class RankMath_Importer extends Importer {
 	 * @return mixed Transformed value.
 	 */
 	protected function transform_value( string $ranklance_key, $value ) {
+		if ( '_ranklance_focus_keyword' === $ranklance_key ) {
+			// Rank Math stores "primary, secondary, ..."; only the first is the focus keyword.
+			return sanitize_text_field( trim( explode( ',', (string) $value )[0] ) );
+		}
+
 		if ( '_ranklance_noindex' === $ranklance_key ) {
 			$robots = maybe_unserialize( $value );
 			if ( is_array( $robots ) ) {

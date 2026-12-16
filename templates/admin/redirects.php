@@ -37,6 +37,13 @@ $ranklance_messages = array(
 );
 
 $ranklance_status_codes = array( 301, 302, 307, 410 );
+
+// All rules live in one option, so paginate by slicing that array.
+$ranklance_per_page  = 20;
+$ranklance_total     = count( $ranklance_redirects );
+$ranklance_pages     = max( 1, (int) ceil( $ranklance_total / $ranklance_per_page ) );
+$ranklance_paged     = min( $ranklance_pages, max( 1, isset( $_GET['paged'] ) ? absint( $_GET['paged'] ) : 1 ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only page number.
+$ranklance_redirects = array_slice( $ranklance_redirects, ( $ranklance_paged - 1 ) * $ranklance_per_page, $ranklance_per_page );
 ?>
 <div class="wrap">
 	<h1><?php esc_html_e( 'Redirects', 'ranklance' ); ?></h1>
@@ -139,6 +146,50 @@ $ranklance_status_codes = array( 301, 302, 307, 410 );
 				<?php endforeach; ?>
 			</tbody>
 		</table>
+
+		<?php if ( $ranklance_pages > 1 ) : ?>
+			<div class="tablenav bottom">
+				<div class="tablenav-pages">
+					<span class="displaying-num">
+						<?php
+						/* translators: %s: number of redirects. */
+						echo esc_html( sprintf( _n( '%s item', '%s items', $ranklance_total, 'ranklance' ), number_format_i18n( $ranklance_total ) ) );
+						?>
+					</span>
+					<?php
+					// paginate_links() copies the current query args back in; drop the one-shot notice so it does not reappear on every page.
+					$ranklance_strip_notice = static fn( $link ) => remove_query_arg( 'ranklance_redirect_notice', $link );
+					add_filter( 'paginate_links', $ranklance_strip_notice );
+
+					$ranklance_links = paginate_links(
+						array(
+							'base'      => add_query_arg( 'paged', '%#%' ),
+							'format'    => '',
+							'current'   => $ranklance_paged,
+							'total'     => $ranklance_pages,
+							'prev_text' => '&lsaquo;',
+							'next_text' => '&rsaquo;',
+							'type'      => 'array',
+						)
+					);
+					remove_filter( 'paginate_links', $ranklance_strip_notice );
+					foreach ( (array) $ranklance_links as $ranklance_link ) {
+						// Core sizes .tablenav-pages .button as list-table nav boxes; the "…" stays plain text.
+						if ( false === strpos( $ranklance_link, 'dots' ) ) {
+							$ranklance_link = strtr(
+								$ranklance_link,
+								array(
+									'page-numbers current' => 'button button-primary page-numbers current',
+									'page-numbers'         => 'button page-numbers',
+								)
+							);
+						}
+						echo wp_kses_post( $ranklance_link ) . ' ';
+					}
+					?>
+				</div>
+			</div>
+		<?php endif; ?>
 	<?php endif; ?>
 
 	<h2><?php esc_html_e( 'Import / export', 'ranklance' ); ?></h2>

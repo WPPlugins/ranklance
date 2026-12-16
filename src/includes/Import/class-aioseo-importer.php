@@ -61,15 +61,15 @@ class AIOSEO_Importer extends Importer {
 	 */
 	protected function get_meta_map(): array {
 		return array(
-			'_ranklance_title'           => '_aioseo_title',
-			'_ranklance_description'     => '_aioseo_description',
-			'_ranklance_canonical'       => '_aioseo_canonical_url',
-			'_ranklance_noindex'         => '_aioseo_noindex',
-			'_ranklance_nofollow'        => '_aioseo_nofollow',
-			'_ranklance_og_title'        => '_aioseo_og_title',
-			'_ranklance_og_description'  => '_aioseo_og_description',
-			'_ranklance_og_image'        => '_aioseo_og_image_url',
-			'_ranklance_focus_keyphrase' => '_aioseo_keyphrases',
+			'_ranklance_title'          => '_aioseo_title',
+			'_ranklance_description'    => '_aioseo_description',
+			'_ranklance_canonical'      => '_aioseo_canonical_url',
+			'_ranklance_noindex'        => '_aioseo_noindex',
+			'_ranklance_nofollow'       => '_aioseo_nofollow',
+			'_ranklance_og_title'       => '_aioseo_og_title',
+			'_ranklance_og_description' => '_aioseo_og_description',
+			'_ranklance_og_image'       => '_aioseo_og_image_url',
+			'_ranklance_focus_keyword'  => '_aioseo_keyphrases',
 		);
 	}
 
@@ -117,7 +117,7 @@ class AIOSEO_Importer extends Importer {
 			return ( '1' === (string) $value ) ? '1' : '';
 		}
 
-		if ( '_ranklance_focus_keyphrase' === $ranklance_key ) {
+		if ( '_ranklance_focus_keyword' === $ranklance_key ) {
 			// AIOSEO stores keyphrases as JSON with a focus.keyphrase path.
 			$decoded = json_decode( (string) $value, true );
 			if ( is_array( $decoded ) && isset( $decoded['focus']['keyphrase'] ) ) {

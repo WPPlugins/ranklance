@@ -239,10 +239,12 @@ abstract class Importer {
 	 * Imports meta data for a single post.
 	 *
 	 * For each mapping, reads the source meta value and writes it to
-	 * the Ranklance meta key. Backs up existing Ranklance values before
-	 * overwriting to support rollback.
+	 * the Ranklance meta key. Before the first write to a field, saves its
+	 * old value as a backup for rollback. An empty backup means the field
+	 * had no value, so rollback deletes the field.
 	 *
 	 * @since 1.0.0
+	 * @since 2.2.0 Backs up empty fields too, and keeps the first backup on a re-import.
 	 *
 	 * @param int   $post_id  WordPress post ID.
 	 * @param array $meta_map Mapping of ranklance_key => source_key.
@@ -258,16 +260,19 @@ abstract class Importer {
 				continue;
 			}
 
-			// Backup existing Ranklance value for rollback.
-			$existing = get_post_meta( $post_id, $ranklance_key, true );
-			if ( '' !== $existing && false !== $existing ) {
-				update_post_meta( $post_id, $ranklance_key . '_pre_import', $existing );
+			// Back up the value from before the first import, so rollback touches only
+			// the posts an import wrote. An empty backup means "had no value".
+			$backup_key = $ranklance_key . '_pre_import';
+			if ( ! metadata_exists( 'post', $post_id, $backup_key ) ) {
+				$existing = get_post_meta( $post_id, $ranklance_key, true );
+				// get_post_meta() returns unslashed values; update_post_meta() unslashes again, so slash to keep backslashes.
+				update_post_meta( $post_id, $backup_key, wp_slash( is_scalar( $existing ) ? (string) $existing : '' ) );
 			}
 
 			// Apply value transformations.
 			$value = $this->transform_value( $ranklance_key, $source_value );
 
-			update_post_meta( $post_id, $ranklance_key, $value );
+			update_post_meta( $post_id, $ranklance_key, wp_slash( $value ) );
 			$imported = true;
 		}
 
@@ -294,9 +299,12 @@ abstract class Importer {
 	 * Rolls back the import by restoring pre-import meta values.
 	 *
 	 * Finds all _pre_import backup meta entries, restores the original
-	 * values, and deletes the backup entries.
+	 * values, and deletes the backup entries. An empty backup deletes the
+	 * field. Posts without a backup are not changed, so values typed by hand
+	 * on posts outside the import stay.
 	 *
 	 * @since 1.0.0
+	 * @since 2.2.0 Changes only posts that have a backup.
 	 *
 	 * @return int Number of posts rolled back.
 	 */
@@ -322,24 +330,15 @@ abstract class Importer {
 
 			foreach ( $backups as $backup ) {
 				$post_id = absint( $backup['post_id'] );
-				update_post_meta( $post_id, $ranklance_key, $backup['meta_value'] );
+				if ( '' === (string) $backup['meta_value'] ) {
+					delete_post_meta( $post_id, $ranklance_key );
+				} else {
+					// The raw DB value is unslashed; update_post_meta() unslashes again, so slash it to keep backslashes.
+					update_post_meta( $post_id, $ranklance_key, wp_slash( $backup['meta_value'] ) );
+				}
 				delete_post_meta( $post_id, $backup_key );
 				++$count;
 			}
-
-			// Delete imported meta where no backup existed.
-			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bulk rollback cleanup; internal table, no core API.
-			// harness-ignore: wp-sql-prepare
-			$wpdb->query(
-				$wpdb->prepare(
-					"DELETE pm FROM {$wpdb->postmeta} pm
-					LEFT JOIN {$wpdb->postmeta} bk ON pm.post_id = bk.post_id AND bk.meta_key = %s
-					WHERE pm.meta_key = %s AND bk.meta_id IS NULL",
-					$backup_key,
-					$ranklance_key
-				)
-			);
-			// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		}
 
 		delete_transient( self::STATE_TRANSIENT );

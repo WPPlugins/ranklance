@@ -182,7 +182,8 @@ class Import_Ajax {
 		if ( null === $progress ) {
 			wp_send_json_success( array( 'active' => false ) );
 		} else {
-			$progress['active'] = true;
+			// The state is kept for an hour after the import ends, so only a running import is active.
+			$progress['active'] = 'running' === $progress['status'];
 			wp_send_json_success( $progress );
 		}
 	}

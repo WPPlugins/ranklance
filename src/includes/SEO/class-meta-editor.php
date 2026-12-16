@@ -42,6 +42,17 @@ class Meta_Editor {
 	const META_DESCRIPTION = '_ranklance_description';
 
 	/**
+	 * Meta key for the focus keyword.
+	 *
+	 * The one key the AEO score reads and the importers write. Before 2.2.0
+	 * the importers and the AEO score used `_ranklance_focus_keyphrase`;
+	 * Lifecycle migrates those values.
+	 *
+	 * @since 2.2.0
+	 */
+	const META_FOCUS_KEYWORD = '_ranklance_focus_keyword';
+
+	/**
 	 * Nonce action name for the classic editor metabox.
 	 *
 	 * @since 1.0.0
@@ -105,6 +116,20 @@ class Meta_Editor {
 					'single'            => true,
 					'type'              => 'string',
 					'sanitize_callback' => 'sanitize_textarea_field',
+					'auth_callback'     => function () {
+						return current_user_can( 'edit_posts' );
+					},
+				)
+			);
+
+			register_post_meta(
+				$post_type,
+				self::META_FOCUS_KEYWORD,
+				array(
+					'show_in_rest'      => true,
+					'single'            => true,
+					'type'              => 'string',
+					'sanitize_callback' => 'sanitize_text_field',
 					'auth_callback'     => function () {
 						return current_user_can( 'edit_posts' );
 					},
@@ -182,6 +207,7 @@ class Meta_Editor {
 	public function render_meta_box( \WP_Post $post ): void {
 		$ranklance_meta_title       = (string) get_post_meta( $post->ID, self::META_TITLE, true );
 		$ranklance_meta_description = (string) get_post_meta( $post->ID, self::META_DESCRIPTION, true );
+		$ranklance_focus_keyword    = (string) get_post_meta( $post->ID, self::META_FOCUS_KEYWORD, true );
 		$ranklance_post_title       = $post->post_title;
 		$ranklance_site_name        = get_bloginfo( 'name' );
 
@@ -248,6 +274,17 @@ class Meta_Editor {
 				delete_post_meta( $post_id, self::META_DESCRIPTION );
 			}
 		}
+
+		// Save focus keyword.
+		// harness-ignore: wp-input-sanitization
+		if ( isset( $_POST['ranklance_focus_keyword'] ) ) {
+			$keyword = sanitize_text_field( wp_unslash( $_POST['ranklance_focus_keyword'] ) );
+			if ( '' !== $keyword ) {
+				update_post_meta( $post_id, self::META_FOCUS_KEYWORD, $keyword );
+			} else {
+				delete_post_meta( $post_id, self::META_FOCUS_KEYWORD );
+			}
+		}
 	}
 
 	/**
@@ -290,7 +327,8 @@ class Meta_Editor {
 		wp_enqueue_script(
 			'ranklance-meta-editor-sidebar',
 			RANKLANCE_PLUGIN_URL . 'assets/build/meta-editor-sidebar.js',
-			array_unique( array_merge( (array) $sidebar_asset['dependencies'], array( 'ranklance-meta-template' ) ) ),
+			// wp-util provides wp.ajax, used by "Calculate now" and the refresh after save.
+			array_unique( array_merge( (array) $sidebar_asset['dependencies'], array( 'wp-util', 'ranklance-meta-template' ) ) ),
 			$sidebar_asset['version'],
 			true
 		);
@@ -310,17 +348,17 @@ class Meta_Editor {
 				'descAmberLength'  => 150,
 				'metaTitleKey'     => self::META_TITLE,
 				'metaDescKey'      => self::META_DESCRIPTION,
+				'focusKeywordKey'  => self::META_FOCUS_KEYWORD,
 				'noindexKey'       => Robots_Meta::META_NOINDEX,
 				'nofollowKey'      => Robots_Meta::META_NOFOLLOW,
 				'ogTitleKey'       => Open_Graph::META_OG_TITLE,
 				'ogDescKey'        => Open_Graph::META_OG_DESCRIPTION,
 				'ogImageKey'       => Open_Graph::META_OG_IMAGE,
-				'canFix'           => false,
 				'postId'           => $post_id,
 				'ajaxUrl'          => admin_url( 'admin-ajax.php' ),
 				'nonce'            => wp_create_nonce( 'ranklance_admin_nonce' ),
 				'ogImageSmall'     => $post_id > 0 ? Open_Graph::is_og_image_undersized( $post_id ) : false,
-				'aeo'              => $this->build_aeo_snapshot( $post_id ),
+				'aeo'              => self::aeo_snapshot( $post_id ),
 				'metaTemplate'     => Meta_Template_Resolver::editor_data( $post_object, $screen->post_type ),
 				'i18n'             => array(
 					'titleFromTemplate' => __( 'Using your template. Type to override.', 'ranklance' ),
@@ -330,6 +368,8 @@ class Meta_Editor {
 					'titleHelp'      => __( 'Leave blank to use the post title.', 'ranklance' ),
 					'descLabel'      => __( 'Meta Description', 'ranklance' ),
 					'descHelp'       => __( 'Recommended: 120-160 characters.', 'ranklance' ),
+					'focusLabel'     => __( 'Focus keyword', 'ranklance' ),
+					'focusHelp'      => __( 'The main search phrase this page should rank for. Used by the AEO score.', 'ranklance' ),
 					'serpPreview'    => __( 'SERP Preview', 'ranklance' ),
 					'desktop'        => __( 'Desktop', 'ranklance' ),
 					'mobile'         => __( 'Mobile', 'ranklance' ),
@@ -348,10 +388,10 @@ class Meta_Editor {
 					'ogImageLabel'   => __( 'Social Image URL', 'ranklance' ),
 					'resetDefault'   => __( 'Reset to default', 'ranklance' ),
 					'smallImageWarn' => __( 'Image may be too small for optimal social sharing. Recommended minimum: 1200×630px.', 'ranklance' ),
-					'fixThis'        => __( 'Fix this', 'ranklance' ),
-					'fixQueuing'     => __( 'Queuing…', 'ranklance' ),
-					'fixQueued'      => __( '✓ Queued', 'ranklance' ),
-					'fixError'       => __( 'Error — retry?', 'ranklance' ),
+					'aeoNone'        => __( 'No AEO score yet. It is calculated when you publish or update — or calculate it now from the last saved version.', 'ranklance' ),
+					'aeoCalculate'   => __( 'Calculate now', 'ranklance' ),
+					'aeoCalculating' => __( 'Calculating…', 'ranklance' ),
+					'aeoCalcError'   => __( 'Could not calculate the score. Save the post and try again.', 'ranklance' ),
 				),
 			)
 		);
@@ -363,21 +403,31 @@ class Meta_Editor {
 	 * Reads the stored per-post AEO score and dimension breakdown and maps
 	 * each dimension to its label and maximum points (the 8-dimension rubric
 	 * from Tier-1-Free §4.13). Includes the previous score for comparison and
-	 * a note explaining why short/empty posts score low.
+	 * a note explaining why short/empty posts score low. When no score is
+	 * saved yet, `scorable` tells the editor whether to offer "Calculate now".
 	 *
 	 * @since 2.0.0
+	 * @since 2.2.0 Public and static (also used by the AEO AJAX actions); adds `scorable`.
 	 *
 	 * @param int $post_id Current post ID.
-	 * @return array{available: bool, score?: int, previous?: int|null, color?: string, note?: string, dimensions?: array<int, array{key: string, label: string, score: int, max: int}>}
+	 * @return array{available: bool, scorable?: bool, score?: int, previous?: int|null, color?: string, note?: string, dimensions?: array<int, array{key: string, label: string, score: int, max: int}>}
 	 */
-	private function build_aeo_snapshot( int $post_id ): array {
+	public static function aeo_snapshot( int $post_id ): array {
 		if ( $post_id <= 0 ) {
-			return array( 'available' => false );
+			return array(
+				'available' => false,
+				'scorable'  => false,
+			);
 		}
 
 		$raw_score = get_post_meta( $post_id, AEO_Scorer::META_AEO_SCORE, true );
 		if ( '' === $raw_score ) {
-			return array( 'available' => false );
+			// No score saved yet (for example, the post predates the plugin, or it is a draft).
+			$post = get_post( $post_id );
+			return array(
+				'available' => false,
+				'scorable'  => $post instanceof \WP_Post && AEO_Scorer::supports( $post ),
+			);
 		}
 
 		$score    = (int) $raw_score;

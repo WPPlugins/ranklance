@@ -249,30 +249,36 @@ class Page_Analyzer {
 	}
 
 	/**
-	 * Checks heading structure for hierarchy and best practice issues.
+	 * Checks heading structure: one H1, and no skipped levels.
 	 *
-	 * Detects missing H1, multiple H1 tags, and skipped heading levels
-	 * (e.g. H1 followed by H3 with no H2).
+	 * Headings inside navigation, footers and sidebars (`nav`, `footer`,
+	 * `aside`) are ignored, so a menu or widget heading can't flag every page.
+	 * Headings in the comment list and reply form (`#comments`, `#respond`,
+	 * `.comments-area`, `.comment-respond`, `.wp-block-comments`) are ignored too.
+	 * The H1 count covers the rest of the page, because themes often print
+	 * the post title as the H1 in a header above or inside the main content.
+	 * Skipped levels are checked in document order, within the main content
+	 * only (`main`, else `[role=main]`, else `article`, else `body`).
 	 *
 	 * @since 1.0.0
+	 * @since 2.2.0 Ignores nav/footer/aside headings; skips checked in document order within the main content.
 	 *
 	 * @param \DOMDocument $doc The parsed HTML document.
 	 * @return array<int, array{type: string, severity: string, message: string}>
 	 */
 	private function check_headings( \DOMDocument $doc ): array {
-		$issues   = array();
-		$h1_count = 0;
-		$headings = array();
+		$issues = array();
+		$xpath  = new \DOMXPath( $doc );
+		// The comment list and reply form are template output too: their H2/H3 headings are not the author's.
+		$comments     = 'ancestor::*[@id="comments" or @id="respond"'
+			. ' or contains(concat(" ", normalize-space(@class), " "), " comments-area ")'
+			. ' or contains(concat(" ", normalize-space(@class), " "), " comment-respond ")'
+			. ' or contains(concat(" ", normalize-space(@class), " "), " wp-block-comments ")]';
+		$not_chrome   = 'not(ancestor::nav or ancestor::footer or ancestor::aside or ' . $comments . ')';
+		$heading_test = 'self::h1 or self::h2 or self::h3 or self::h4 or self::h5 or self::h6';
 
-		for ( $level = 1; $level <= 6; ++$level ) {
-			$nodes = $doc->getElementsByTagName( 'h' . $level );
-			if ( 1 === $level ) {
-				$h1_count = $nodes->length;
-			}
-			if ( $nodes->length > 0 ) {
-				$headings[] = $level;
-			}
-		}
+		$h1_nodes = $xpath->query( '//h1[' . $not_chrome . ']' );
+		$h1_count = false === $h1_nodes ? 0 : $h1_nodes->length;
 
 		if ( 0 === $h1_count ) {
 			$issues[] = array(
@@ -288,19 +294,49 @@ class Page_Analyzer {
 			);
 		}
 
-		// Check for skipped heading levels.
-		$heading_count = count( $headings );
-		for ( $i = 1; $i < $heading_count; ++$i ) {
-			if ( $headings[ $i ] - $headings[ $i - 1 ] > 1 ) {
+		// Skipped levels: the main content's headings in document order.
+		$main   = $this->main_content_node( $xpath );
+		$levels = array();
+		if ( null !== $main ) {
+			$nodes = $xpath->query( './/*[' . $heading_test . '][' . $not_chrome . ']', $main );
+			foreach ( false === $nodes ? array() : $nodes as $node ) {
+				$levels[] = (int) substr( strtolower( $node->nodeName ), 1 ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM API property.
+			}
+		}
+
+		$level_count = count( $levels );
+		for ( $i = 1; $i < $level_count; ++$i ) {
+			if ( $levels[ $i ] - $levels[ $i - 1 ] > 1 ) {
 				$issues[] = array(
 					'type'     => 'skipped_heading_level',
 					'severity' => 'info',
-					'message'  => 'Heading level skipped: H' . $headings[ $i - 1 ] . ' jumps to H' . $headings[ $i ] . '.',
+					'message'  => 'Heading level skipped: H' . $levels[ $i - 1 ] . ' jumps to H' . $levels[ $i ] . '.',
 				);
+				break; // One finding per page is enough to act on.
 			}
 		}
 
 		return $issues;
+	}
+
+	/**
+	 * Finds the element holding the page's main content.
+	 *
+	 * Tries `<main>`, then `[role="main"]`, then `<article>`, then `<body>`.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param \DOMXPath $xpath XPath for the parsed document.
+	 * @return \DOMNode|null The main content node, or null for an empty document.
+	 */
+	private function main_content_node( \DOMXPath $xpath ): ?\DOMNode {
+		foreach ( array( '//main', '//*[@role="main"]', '//article', '//body' ) as $query ) {
+			$nodes = $xpath->query( $query );
+			if ( false !== $nodes && $nodes->length > 0 ) {
+				return $nodes->item( 0 );
+			}
+		}
+		return null;
 	}
 
 	/**

@@ -57,15 +57,15 @@ class Yoast_Importer extends Importer {
 	 */
 	protected function get_meta_map(): array {
 		return array(
-			'_ranklance_title'           => '_yoast_wpseo_title',
-			'_ranklance_description'     => '_yoast_wpseo_metadesc',
-			'_ranklance_canonical'       => '_yoast_wpseo_canonical',
-			'_ranklance_noindex'         => '_yoast_wpseo_meta-robots-noindex',
-			'_ranklance_nofollow'        => '_yoast_wpseo_meta-robots-nofollow',
-			'_ranklance_og_title'        => '_yoast_wpseo_opengraph-title',
-			'_ranklance_og_description'  => '_yoast_wpseo_opengraph-description',
-			'_ranklance_og_image'        => '_yoast_wpseo_opengraph-image',
-			'_ranklance_focus_keyphrase' => '_yoast_wpseo_focuskw',
+			'_ranklance_title'          => '_yoast_wpseo_title',
+			'_ranklance_description'    => '_yoast_wpseo_metadesc',
+			'_ranklance_canonical'      => '_yoast_wpseo_canonical',
+			'_ranklance_noindex'        => '_yoast_wpseo_meta-robots-noindex',
+			'_ranklance_nofollow'       => '_yoast_wpseo_meta-robots-nofollow',
+			'_ranklance_og_title'       => '_yoast_wpseo_opengraph-title',
+			'_ranklance_og_description' => '_yoast_wpseo_opengraph-description',
+			'_ranklance_og_image'       => '_yoast_wpseo_opengraph-image',
+			'_ranklance_focus_keyword'  => '_yoast_wpseo_focuskw',
 		);
 	}
 

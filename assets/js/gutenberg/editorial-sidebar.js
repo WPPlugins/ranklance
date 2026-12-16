@@ -14,16 +14,70 @@
 	'use strict';
 
 	var el             = wp.element.createElement;
+
+	/**
+	 * The Ranklance logo (as on ranklanceai.com): a white "R" on an indigo
+	 * rounded square. Used for the Editorial Checklist toolbar button,
+	 * sidebar header and the editor's plugin menu.
+	 */
+	var ranklanceIcon = el( 'svg', { xmlns: 'http://www.w3.org/2000/svg', viewBox: '0 0 64 64', width: 24, height: 24, 'aria-hidden': true, focusable: false },
+		el( 'rect', { width: 64, height: 64, rx: 16, fill: '#6366f1' } ),
+		el( 'text', { x: 32, y: 45, textAnchor: 'middle', fontFamily: 'Inter, Arial, Helvetica, sans-serif', fontSize: 38, fontWeight: 800, fill: '#fff' }, 'R' )
+	);
 	var Fragment       = wp.element.Fragment;
 	var PluginSidebar  = wp.editPost.PluginSidebar;
 	var PluginSidebarMoreMenuItem = wp.editPost.PluginSidebarMoreMenuItem;
 	var PanelBody      = wp.components.PanelBody;
+	var Button         = wp.components.Button;
 	var useSelect      = wp.data.useSelect;
 	var useState       = wp.element.useState;
 	var useEffect      = wp.element.useEffect;
 	var useRef         = wp.element.useRef;
 	var registerPlugin = wp.plugins.registerPlugin;
 	var __             = wp.i18n.__;
+
+	/**
+	 * Name the editor uses for the "SEO Title & Description" document panel
+	 * (registered by meta-editor-sidebar.js as plugin "ranklance-meta-editor").
+	 * Core names a plugin document panel "<plugin name>/<panel name>".
+	 */
+	var SEO_PANEL = 'ranklance-meta-editor/ranklance-meta-editor';
+
+	/**
+	 * Shows the SEO panel: switches the sidebar to the Post/Page settings
+	 * tab, turns the panel on and expands it if needed, then scrolls it
+	 * into view.
+	 *
+	 * Panel state lives in core/editor from WordPress 6.5 and in
+	 * core/edit-post before that, so whichever store has it is used.
+	 */
+	function openSeoPanel() {
+		var editPost = wp.data.dispatch( 'core/edit-post' );
+		if ( editPost && editPost.openGeneralSidebar ) {
+			editPost.openGeneralSidebar( 'edit-post/document' );
+		}
+
+		var storeName = wp.data.select( 'core/editor' ) && wp.data.select( 'core/editor' ).isEditorPanelOpened ? 'core/editor' : 'core/edit-post';
+		var panels    = wp.data.select( storeName );
+		var actions   = wp.data.dispatch( storeName );
+
+		if ( panels && actions ) {
+			if ( panels.isEditorPanelEnabled && ! panels.isEditorPanelEnabled( SEO_PANEL ) && actions.toggleEditorPanelEnabled ) {
+				actions.toggleEditorPanelEnabled( SEO_PANEL );
+			}
+			if ( panels.isEditorPanelOpened && ! panels.isEditorPanelOpened( SEO_PANEL ) && actions.toggleEditorPanelOpened ) {
+				actions.toggleEditorPanelOpened( SEO_PANEL );
+			}
+		}
+
+		// Wait for the sidebar to render the panel before scrolling to it.
+		window.setTimeout( function() {
+			var panel = document.querySelector( '.ranklance-meta-editor-panel' );
+			if ( panel && panel.scrollIntoView ) {
+				panel.scrollIntoView( { behavior: 'smooth', block: 'start' } );
+			}
+		}, 150 );
+	}
 
 	/**
 	 * Count words in plain text.
@@ -347,8 +401,17 @@
 			el( PluginSidebar, {
 				name: 'ranklance-editorial-sidebar',
 				title: __( 'Editorial Checklist', 'ranklance' ),
-				icon: 'yes-alt',
+				icon: ranklanceIcon,
 			},
+			el( 'div', {
+				className: 'ranklance-editorial-seo-link',
+				style: { padding: '12px 16px', borderBottom: '1px solid #e0e0e0', fontSize: '13px' },
+			},
+			el( 'p', { style: { margin: '0 0 4px', color: '#757575' } },
+				__( 'SEO title, description and scores are in the Post settings.', 'ranklance' ) ),
+			el( Button, { variant: 'link', onClick: openSeoPanel },
+				__( 'Open SEO & AEO panel →', 'ranklance' ) )
+			),
 			el( PanelBody, {
 				title: __( 'AEO Readiness', 'ranklance' ) + ' — ' + passCount + '/' + totalCount,
 				initialOpen: true,
@@ -398,6 +461,6 @@
 
 	registerPlugin( 'ranklance-editorial', {
 		render: EditorialSidebar,
-		icon: 'yes-alt',
+		icon: ranklanceIcon,
 	} );
 } )();

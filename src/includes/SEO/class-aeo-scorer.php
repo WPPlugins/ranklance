@@ -91,6 +91,15 @@ class AEO_Scorer {
 	 */
 	public function register_hooks(): void {
 		add_action( 'save_post', array( $this, 'calculate_on_save' ), 20, 2 );
+		// Block-editor saves store meta (e.g. the focus keyword) after save_post,
+		// so those are scored once the REST request has saved it.
+		add_action( 'rest_after_insert_post', array( $this, 'calculate_after_rest_save' ) );
+		add_action( 'rest_after_insert_page', array( $this, 'calculate_after_rest_save' ) );
+		add_action( 'wp_ajax_ranklance_aeo_calculate', array( $this, 'handle_ajax_calculate' ) );
+		// Nonce verified inside handle_ajax_snapshot().
+		// harness-ignore: wp-nonce-verification
+		add_action( 'wp_ajax_ranklance_aeo_snapshot', array( $this, 'handle_ajax_snapshot' ) );
+		add_filter( 'rest_request_before_callbacks', array( $this, 'ignore_rest_score_writes' ), 10, 3 );
 
 		add_filter( 'manage_post_posts_columns', array( $this, 'add_score_column' ) );
 		add_action( 'manage_post_posts_custom_column', array( $this, 'render_score_column' ), 10, 2 );
@@ -98,6 +107,32 @@ class AEO_Scorer {
 		add_action( 'manage_page_posts_custom_column', array( $this, 'render_score_column' ), 10, 2 );
 
 		add_action( 'init', array( $this, 'register_meta' ) );
+	}
+
+	/**
+	 * Removes the AEO score and breakdown from the meta of a REST request.
+	 *
+	 * The block editor sends all post meta back on save, with the values it
+	 * loaded. After "Calculate now" those values are old, and writing them
+	 * would set a wrong "was" score. A draft would also get a score of 0, so
+	 * every later save would score it. Only this class writes these fields.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param mixed            $response Response to replace the handler's, or the handler result so far.
+	 * @param array            $handler  Route handler (unused).
+	 * @param \WP_REST_Request $request  Request.
+	 * @return mixed The response, unchanged.
+	 */
+	public function ignore_rest_score_writes( $response, $handler, $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundInExtendedClassBeforeLastUsed -- Filter signature.
+		$meta = $request instanceof \WP_REST_Request ? $request->get_param( 'meta' ) : null;
+
+		if ( is_array( $meta ) && ( isset( $meta[ self::META_AEO_SCORE ] ) || isset( $meta[ self::META_AEO_BREAKDOWN ] ) ) ) {
+			unset( $meta[ self::META_AEO_SCORE ], $meta[ self::META_AEO_BREAKDOWN ] );
+			$request->set_param( 'meta', $meta );
+		}
+
+		return $response;
 	}
 
 	/**
@@ -150,7 +185,14 @@ class AEO_Scorer {
 	 * (100+ words). Skips autosaves and revisions to avoid
 	 * unnecessary computation.
 	 *
+	 * Block-editor (REST) saves are skipped here and scored by
+	 * calculate_after_rest_save() instead, because the REST API writes post
+	 * meta only after save_post fires: scoring here would use the previous
+	 * focus keyword and run the scorer twice.
+	 *
 	 * @since 1.0.0
+	 * @since 2.2.0 Defers REST saves to calculate_after_rest_save(). Also rescores
+	 *              unpublished posts that already have a score.
 	 *
 	 * @param int      $post_id Post ID.
 	 * @param \WP_Post $post    Post object.
@@ -161,24 +203,127 @@ class AEO_Scorer {
 			return;
 		}
 
-		if ( 'publish' !== $post->post_status ) {
+		if ( defined( 'REST_REQUEST' ) && REST_REQUEST && doing_action( 'save_post' ) && ! doing_action( 'rest_after_insert_' . $post->post_type ) ) {
 			return;
 		}
 
-		if ( ! in_array( $post->post_type, array( 'post', 'page' ), true ) ) {
+		// Published posts are always scored. An unpublished post is scored only
+		// after someone asked for a score ("Calculate now"), so that score stays current.
+		$has_score = '' !== get_post_meta( $post_id, self::META_AEO_SCORE, true );
+		if ( 'publish' !== $post->post_status && ! ( $has_score && in_array( $post->post_status, array( 'draft', 'pending', 'future', 'private' ), true ) ) ) {
 			return;
 		}
 
+		if ( ! self::supports( $post ) ) {
+			return;
+		}
+
+		$this->store_score( $post );
+	}
+
+	/**
+	 * Tells if a post can have an AEO score. Only posts and pages can.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param \WP_Post $post Post to check.
+	 * @return bool True for posts and pages.
+	 */
+	public static function supports( \WP_Post $post ): bool {
+		return in_array( $post->post_type, array( 'post', 'page' ), true );
+	}
+
+	/**
+	 * Scores a post and saves the result. Keeps the prior score for comparison.
+	 *
+	 * The save hook and the editor's "Calculate now" button both use this.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param \WP_Post $post Post to score. The saved content is used.
+	 * @return array<string, int> Score breakdown, including `overall`.
+	 */
+	public function store_score( \WP_Post $post ): array {
 		$result = $this->score_post( $post );
 
 		// Preserve the prior score for editor comparison before overwriting.
-		$previous = get_post_meta( $post_id, self::META_AEO_SCORE, true );
+		$previous = get_post_meta( $post->ID, self::META_AEO_SCORE, true );
 		if ( '' !== $previous ) {
-			update_post_meta( $post_id, self::META_AEO_SCORE_PREV, (int) $previous );
+			update_post_meta( $post->ID, self::META_AEO_SCORE_PREV, (int) $previous );
 		}
 
-		update_post_meta( $post_id, self::META_AEO_SCORE, $result['overall'] );
-		update_post_meta( $post_id, self::META_AEO_BREAKDOWN, wp_json_encode( $result ) );
+		update_post_meta( $post->ID, self::META_AEO_SCORE, $result['overall'] );
+		update_post_meta( $post->ID, self::META_AEO_BREAKDOWN, wp_json_encode( $result ) );
+
+		return $result;
+	}
+
+	/**
+	 * AJAX: calculates the AEO score of a post on demand from the editor.
+	 *
+	 * Scores update when a post is published or updated. Posts not saved
+	 * since the plugin was activated, and drafts, have no score, so the
+	 * editor offers "Calculate now". Uses the last saved version of the post.
+	 *
+	 * Expects POST parameters: nonce, post_id.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @return void Sends JSON and dies.
+	 */
+	public function handle_ajax_calculate(): void {
+		check_ajax_referer( 'ranklance_admin_nonce', 'nonce' );
+
+		$post_id = absint( $_POST['post_id'] ?? 0 );
+		$post    = $post_id > 0 ? get_post( $post_id ) : null;
+
+		if ( ! $post || ! current_user_can( 'edit_post', $post_id ) ) {
+			wp_send_json_error( array( 'message' => __( 'You cannot score this post.', 'ranklance' ) ), 403 );
+		}
+
+		if ( ! self::supports( $post ) ) {
+			wp_send_json_error( array( 'message' => __( 'AEO scores are available for posts and pages only.', 'ranklance' ) ), 400 );
+		}
+
+		$this->store_score( $post );
+
+		wp_send_json_success( array( 'aeo' => Meta_Editor::aeo_snapshot( $post_id ) ) );
+	}
+
+	/**
+	 * AJAX: returns the saved AEO score and breakdown of a post. Does not rescore.
+	 *
+	 * The block editor calls this after a save that changed the score, so the
+	 * panel shows the new result without a page reload.
+	 *
+	 * Expects POST parameters: nonce, post_id.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @return void Sends JSON and dies.
+	 */
+	public function handle_ajax_snapshot(): void {
+		check_ajax_referer( 'ranklance_admin_nonce', 'nonce' );
+
+		$post_id = absint( $_POST['post_id'] ?? 0 );
+
+		if ( $post_id <= 0 || ! current_user_can( 'edit_post', $post_id ) ) {
+			wp_send_json_error( array( 'message' => __( 'You cannot view this score.', 'ranklance' ) ), 403 );
+		}
+
+		wp_send_json_success( array( 'aeo' => Meta_Editor::aeo_snapshot( $post_id ) ) );
+	}
+
+	/**
+	 * Scores a post saved through the REST API (block editor) once its meta is saved.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param \WP_Post $post Saved post.
+	 * @return void
+	 */
+	public function calculate_after_rest_save( \WP_Post $post ): void {
+		$this->calculate_on_save( $post->ID, $post );
 	}
 
 	/**
@@ -202,7 +347,7 @@ class AEO_Scorer {
 			return $this->empty_breakdown();
 		}
 
-		$focus_keyphrase = get_post_meta( $post->ID, '_ranklance_focus_keyphrase', true );
+		$focus_keyphrase = get_post_meta( $post->ID, Meta_Editor::META_FOCUS_KEYWORD, true );
 		if ( ! is_string( $focus_keyphrase ) ) {
 			$focus_keyphrase = '';
 		}

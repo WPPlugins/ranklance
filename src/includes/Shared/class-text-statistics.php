@@ -27,10 +27,38 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Text_Statistics {
 
 	/**
+	 * Converts rendered post HTML to plain text for readability analysis.
+	 *
+	 * Ends every block-level element (paragraph, heading, list item, table
+	 * cell…) and `<br>` with a line break before stripping tags, so a heading
+	 * or a list item never runs into the next sentence and adjacent words are
+	 * never glued together ("Fast heat" + "Low cost" → "Fast heatLow cost").
+	 * Entities are decoded so `&#8217;` is not counted as a word.
+	 *
+	 * @since 2.1.1
+	 *
+	 * @param string $html Rendered HTML.
+	 * @return string Plain text, one block per line.
+	 */
+	public static function html_to_text( string $html ): string {
+		$html = (string) preg_replace(
+			'#<br\s*/?>|</(?:p|h[1-6]|li|dt|dd|div|blockquote|pre|td|th|tr|caption|figcaption|section|article|header|footer|aside|ul|ol|table)\s*>#i',
+			"$0\n",
+			$html
+		);
+		$text = html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		$text = (string) preg_replace( '/[^\S\n]+/u', ' ', $text );
+		$text = (string) preg_replace( '/\s*\n\s*/u', "\n", $text );
+
+		return trim( $text );
+	}
+
+	/**
 	 * Splits plain text into sentences.
 	 *
-	 * Breaks on sentence-final punctuation (. ! ?) followed by whitespace or
-	 * end-of-string. Trailing empties are discarded.
+	 * Breaks on sentence-final punctuation (. ! ?) followed by whitespace, and
+	 * on line breaks: in text from html_to_text() each heading, list item and
+	 * paragraph is its own line even without a full stop. Empties are discarded.
 	 *
 	 * @since 1.6.0
 	 *
@@ -38,7 +66,7 @@ class Text_Statistics {
 	 * @return string[] Non-empty sentence strings.
 	 */
 	public static function sentences( string $text ): array {
-		$parts = preg_split( '/(?<=[.!?])\s+/u', trim( $text ) );
+		$parts = preg_split( '/(?<=[.!?])\s+|\n+/u', trim( $text ) );
 
 		if ( false === $parts ) {
 			return array();
@@ -93,11 +121,13 @@ class Text_Statistics {
 			return 1;
 		}
 
-		// Drop silent trailing "e" (but keep "le" endings like "table").
-		$word = preg_replace( '/(?:[^laeiouy]e)$/', '', $word );
-		$word = preg_replace( '/e$/', '', (string) $word );
+		// Drop a silent trailing "e", but keep consonant + "le" endings, which
+		// are their own syllable ("ta-ble", "sim-ple", "peo-ple").
+		if ( ! preg_match( '/[^aeiouy]le$/', $word ) ) {
+			$word = (string) preg_replace( '/e$/', '', $word );
+		}
 
-		preg_match_all( '/[aeiouy]+/', (string) $word, $groups );
+		preg_match_all( '/[aeiouy]+/', $word, $groups );
 		$count = count( $groups[0] );
 
 		return max( 1, $count );

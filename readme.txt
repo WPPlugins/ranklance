@@ -2,9 +2,9 @@
 Contributors: wisdmlabs
 Tags: seo, schema, ai seo, structured data, aeo
 Requires at least: 6.8
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 2.1.0
+Stable tag: 2.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -46,7 +46,7 @@ The free edition analyzes; Pro turns that analysis into automatic execution — 
 * Third-party data: Ahrefs, Semrush, and Bing Webmaster Tools.
 * AEO monitoring and AI-citation tracking, scheduled PDF reports, and agency multi-site management.
 
-Learn more at [ranklanceai.com](https://ranklanceai.com/).
+Learn more at https://ranklance.wisdmlabs.net/.
 
 ---
 
@@ -125,6 +125,20 @@ Free tier users can access the WordPress.org support forum. Paid tier subscriber
 
 == Changelog ==
 
+= 2.2.0 =
+* New: Focus keyword field in the block editor sidebar and the classic editor. The AEO score uses it, and focus keyphrases imported from Yoast SEO, Rank Math and All in One SEO now appear there.
+* New: "Calculate now" in the editor's AEO Score section scores posts and pages that have no score yet, including drafts. After you save, the AEO score in the editor updates without a page reload.
+* Improved: The Editorial Checklist uses the Ranklance logo as its icon and has an "Open SEO & AEO panel" link to the SEO title, description and scores.
+* New: Optional noindex for categories and tags with fewer than a set number of posts. Mark a category or tag as a "Ranklance hub page" to keep it indexed.
+* Fixed: The archive noindex settings on Settings → General (date, category, tag and author archives) are now applied to your pages. Noindexed archives use "noindex, follow", so search engines still reach your posts.
+* Fixed: Readability scoring counts transition words followed by a comma, treats headings and list items as separate sentences, decodes characters such as "&", and counts syllables in words such as "table". Existing posts and pages are scored in the background, and drafts are scored when you save them.
+* Fixed: Undo Import restores the SEO titles, descriptions and focus keywords you had before the import, and no longer clears values on posts that the import did not change. Imports also keep backslashes in values. The Undo Import button now appears when the import finishes, and stays after a page reload.
+* Fixed: After an update, pages show the new schema output at once instead of up to 12 hours later.
+* Fixed: The audit no longer flags headings in menus, footers, sidebars and comment forms, and checks skipped heading levels in page order.
+* Fixed: Breadcrumbs show characters such as "&" correctly, and a static front page no longer shows "Home" twice.
+* Fixed: A Custom Schema block that describes your organization, website or page replaces the generated node instead of adding a duplicate.
+* Improved: The Redirects page shows 20 rules per page.
+
 = 2.1.0 =
 * Fixed: Ranklance schema now outputs when Yoast, Rank Math or AIOSEO is active (choose AEO-only mode to defer to them).
 * Fixed: The Schema Coverage card counts only schema verified on your live pages.
@@ -170,6 +184,9 @@ Free tier users can access the WordPress.org support forum. Paid tier subscriber
 * AI *execution* features (agent team, auto-applying approval queue, third-party data, AEO monitoring, redirects, reports, agency multi-site) are available in Ranklance Pro.
 
 == Upgrade Notice ==
+
+= 2.2.0 =
+Archive noindex settings on Settings → General now take effect. If you ticked date, category, tag or author archives earlier, those archive pages will now ask search engines not to index them. Check Settings → General before you update.
 
 = 2.1.0 =
 Fixes schema output alongside other SEO plugins, homepage meta, block-editor saves and robots.txt sitemap lines, and improves the 404 Monitor. SEO titles and title templates are now the full page title: add %sitename% where you want the site name.

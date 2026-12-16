@@ -470,6 +470,10 @@ class Settings_Ajax {
 		$noindex_author = wp_validate_boolean( sanitize_text_field( wp_unslash( $_POST['noindex_author'] ?? '' ) ) );
 		$this->settings->set( 'general.noindex_author', $noindex_author );
 
+		// Near-empty categories/tags: noindex below this many posts (0 = off).
+		$thin_terms = min( 50, absint( wp_unslash( $_POST['noindex_thin_terms'] ?? 0 ) ) );
+		$this->settings->set( 'general.noindex_thin_terms', $thin_terms );
+
 		// Knowledge Graph (type, name, logo) moved to the Schema tab (schema.org_*),
 		// the keys the schema output actually reads.
 		// general.post_types removed — nothing reads this key; crawler uses crawler.post_types.
